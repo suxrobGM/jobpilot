@@ -46,5 +46,6 @@ export function toProfileFormValues(data: UserAggregateResponse): UserUpdateInpu
     eeoDisabilityStatus: p.eeoDisabilityStatus ?? "",
     primaryResumeId: p.primaryResumeId,
     agentNotes: p.agentNotes,
+    browserExtensionToken: p.browserExtensionToken,
   };
 }

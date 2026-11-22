@@ -9,7 +9,10 @@ import { pairPilot, type TerminalProviderId } from "@/lib/terminal/client";
 import { useAgentDrawer } from "@/providers/agent-provider";
 
 async function pair(userId: string, provider: TerminalProviderId): Promise<void> {
-  const { data } = await api.auth.tokens.terminal.post();
+  const [{ data }, userResult] = await Promise.all([
+    api.auth.tokens.terminal.post(),
+    api.user.get(),
+  ]);
   if (data) {
     await pairPilot({
       provider,
@@ -17,6 +20,7 @@ async function pair(userId: string, provider: TerminalProviderId): Promise<void>
       apiUrl: API_BASE_URL,
       webUrl: window.location.origin,
       userId,
+      browserExtensionToken: userResult.data?.user.browserExtensionToken,
     });
   }
 }
