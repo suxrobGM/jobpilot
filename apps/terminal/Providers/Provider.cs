@@ -44,7 +44,7 @@ public abstract class Provider
     public abstract string[] BuildArgs(string pluginDir, ILogger logger, bool unattended = false);
 
     /// <summary>Runs before the outgoing session stops, so a failure here leaves that session alive.</summary>
-    public virtual void PrepareWorkspace(InstallPaths paths)
+    public virtual void PrepareWorkspace(InstallPaths paths, ILogger? logger = null)
     {
     }
 

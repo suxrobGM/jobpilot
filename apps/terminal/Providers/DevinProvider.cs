@@ -29,7 +29,7 @@ internal sealed class DevinProvider : Provider
     public override byte[]? InputReadyPattern => "\x1b]7501;state=idle"u8.ToArray();
 
     /// <summary>Devin reads .agents/skills and .devin/mcp_config.local.json from the session cwd; both are ours to rebuild.</summary>
-    public override void PrepareWorkspace(InstallPaths paths)
+    public override void PrepareWorkspace(InstallPaths paths, ILogger? logger = null)
     {
         var target = Path.Combine(paths.WorkingDir, ".agents", "skills");
         FileTree.DeleteIfExists(target);
@@ -43,11 +43,11 @@ internal sealed class DevinProvider : Provider
 
         var config = Path.Combine(paths.WorkingDir, ".devin", "mcp_config.local.json");
         Directory.CreateDirectory(Path.GetDirectoryName(config)!);
-        File.WriteAllText(config, McpConfig(mcpFile));
+        File.WriteAllText(config, McpConfig(mcpFile, logger));
     }
 
     /// <summary>Translates plugin/.mcp.json into devin's mcpServers shape: url-only entries gain transport http.</summary>
-    internal static string McpConfig(string mcpFile)
+    internal static string McpConfig(string mcpFile, ILogger? logger = null)
     {
         var mcp = JsonSerializer.Deserialize(File.ReadAllText(mcpFile), AppJsonContext.Default.PluginMcpFile);
 
@@ -61,6 +61,14 @@ internal sealed class DevinProvider : Provider
             {
                 writer.WritePropertyName(name);
                 writer.WriteStartObject();
+                if (server.Extra is { Count: > 0 } extra)
+                {
+                    logger?.LogWarning(
+                        "Plugin MCP server {Server} has unknown fields {Fields} that Devin will not load.",
+                        name,
+                        string.Join(",", extra.Keys));
+                }
+
                 if (!string.IsNullOrWhiteSpace(server.Url))
                 {
                     writer.WriteString("url", server.Url);
@@ -79,6 +87,20 @@ internal sealed class DevinProvider : Provider
                         }
 
                         writer.WriteEndArray();
+                    }
+
+                    // Devin resolves ${env:X} against its own env, which carries the PTY values —
+                    // names cross, no plaintext secret lands in the file.
+                    if (server.EnvVarsForward is { Length: > 0 } envVars)
+                    {
+                        writer.WritePropertyName("env");
+                        writer.WriteStartObject();
+                        foreach (var envVar in envVars)
+                        {
+                            writer.WriteString(envVar, $"${{env:{envVar}}}");
+                        }
+
+                        writer.WriteEndObject();
                     }
                 }
 

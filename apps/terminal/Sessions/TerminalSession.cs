@@ -91,7 +91,7 @@ public sealed class TerminalSession : IDisposable
             }
 
             // Before the outgoing session stops, so a failed preparation leaves it alive.
-            provider.PrepareWorkspace(paths);
+            provider.PrepareWorkspace(paths, logger);
 
             if (current is not null)
             {

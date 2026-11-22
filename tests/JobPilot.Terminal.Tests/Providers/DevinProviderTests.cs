@@ -84,6 +84,32 @@ public sealed class DevinProviderTests : IDisposable
     }
 
     [Fact]
+    public void PrepareWorkspace_ForwardsDeclaredEnvVars_ViaDevinInterpolation()
+    {
+        temp.File(Path.Combine("plugin", "skills", "pilot", "SKILL.md"), "# pilot");
+        temp.File(
+            Path.Combine("plugin", ".mcp.json"),
+            """
+            {"mcpServers":{
+              "playwright":{"command":"npx","args":["pkg"],"envVarsForward":["PLAYWRIGHT_MCP_EXTENSION_TOKEN"]},
+              "upwork":{"type":"http","url":"https://mcp.upwork.com/mcp","envVarsForward":["X"]}
+            }}
+            """);
+
+        Provider.Devin.PrepareWorkspace(temp.Paths);
+
+        using var doc = JsonDocument.Parse(
+            File.ReadAllText(Path.Combine(temp.Root, ".devin", "mcp_config.local.json")));
+        var servers = doc.RootElement.GetProperty("mcpServers");
+
+        var env = servers.GetProperty("playwright").GetProperty("env");
+        Assert.Equal(
+            "${env:PLAYWRIGHT_MCP_EXTENSION_TOKEN}",
+            env.GetProperty("PLAYWRIGHT_MCP_EXTENSION_TOKEN").GetString());
+        Assert.False(servers.GetProperty("upwork").TryGetProperty("env", out _));
+    }
+
+    [Fact]
     public void PrepareWorkspace_SkipsMcp_WhenPluginManifestMissing()
     {
         temp.File(Path.Combine("plugin", "skills", "pilot", "SKILL.md"), "# pilot");
