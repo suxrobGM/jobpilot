@@ -13,6 +13,10 @@ if (!OperatingSystem.IsWindows())
     Environment.SetEnvironmentVariable("DOTNET_EnableWriteXorExecute", "0");
 }
 
+// Session env overrides merge over this process env; an ambient token would outlive a cleared
+// profile value, and an empty override can't mask it on Linux.
+SessionEnvironment.ScrubAmbientExtensionToken();
+
 if (args.Contains("--version", StringComparer.OrdinalIgnoreCase))
 {
     Console.WriteLine($"jobpilot {HostInstall.HostVersion}");

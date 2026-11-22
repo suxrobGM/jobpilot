@@ -6,8 +6,14 @@ namespace JobPilot.Terminal.Sessions;
 /// <summary>What a provider process gets on top of the host's own environment, which Pty.Net merges it over.</summary>
 internal static class SessionEnvironment
 {
-    /// <param name="extensionToken">Emitted even when empty: an omitted key would inherit a stale ambient
-    /// PLAYWRIGHT_MCP_EXTENSION_TOKEN from the host env, which Pty.Net merges these overrides over.</param>
+    /// <summary>Drops an ambient extension token from the host env. Linux PTY spawns skip empty
+    /// overrides, so a resolved-"" value can't mask an inherited one — startup deletion is the
+    /// only reliable clear.</summary>
+    public static void ScrubAmbientExtensionToken() =>
+        Environment.SetEnvironmentVariable("PLAYWRIGHT_MCP_EXTENSION_TOKEN", null);
+
+    /// <param name="extensionToken">Emitted even when empty so an omitted key never falls back to a
+    /// stale ambient value that survived <see cref="ScrubAmbientExtensionToken"/> (e.g. Windows).</param>
     public static Dictionary<string, string> Build(InstallPaths paths, ApiConnection api, string? extensionToken = null)
     {
         // macOS ships en_US.UTF-8, not C.UTF-8; without a UTF-8 locale spawned tools mangle non-ASCII.
