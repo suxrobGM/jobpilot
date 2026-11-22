@@ -98,7 +98,8 @@ career pages): queue `research.explore`, with `focus` in the user's words when t
 
 Queued work reports back in this chat when it finishes, so say so ("I'll tell you how it goes");
 never ask the user to come back and ask. A CAPTCHA or sign-in the user offers to handle: the
-application asks them in Needs you when it reaches it, so they solve it in the open browser tab.
+application asks them in Needs you when it reaches it, so they solve it in the `JobPilot` tab group
+in their browser.
 
 ## 3. Reply
 

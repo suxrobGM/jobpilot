@@ -79,6 +79,25 @@ The response carries `user` (contact, address, work authorization, EEO, `preferr
 Resolve a site login with `GET /api/credentials/resolve` per `./auth.md`. `GET /api/credentials`
 lists saved logins without secrets; use it only to list or edit them.
 
+## Browser
+
+The agent drives the user's own Chrome or Edge through the Playwright Extension. Its tabs open in a
+`JobPilot` tab group in the background, so the browser never takes focus; when a step needs the user
+(CAPTCHA, sign-in, review) they click that group and act there. If a browser tool fails because the
+extension or its token is missing, tell the user to finish the setup:
+
+1. Install or update the
+   [Playwright Extension](https://chromewebstore.google.com/detail/playwright-extension/mmlmfjhmonkocbjadbfplnigmagldckm)
+   in the browser profile the agent should use. It attaches to the last-used profile that has the
+   extension, so sign in and browse with that profile.
+2. Click the extension icon to open its Manage clients page and copy the
+   `PLAYWRIGHT_MCP_EXTENSION_TOKEN` it shows.
+3. Paste it at `$JOBPILOT_WEB/settings/profile` under Playwright extension token. It takes effect
+   on newly started sessions.
+
+The token is per machine and per browser profile: never reuse it across machines or profiles, and
+never print it.
+
 ## Worker agents
 
 Feed skills hand the heavy browser work to worker agents so it stays out of the main

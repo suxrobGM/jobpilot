@@ -48,9 +48,9 @@ describe("browserExtensionToken", () => {
     expect(
       userUpdateSchema.parse(body({ browserExtensionToken: "  tok-123  " })).browserExtensionToken,
     ).toBe("tok-123");
-    expect(userUpdateSchema.parse(body({ browserExtensionToken: "  " })).browserExtensionToken).toBe(
-      "",
-    );
+    expect(
+      userUpdateSchema.parse(body({ browserExtensionToken: "  " })).browserExtensionToken,
+    ).toBe("");
   });
 
   it("caps at 512 characters on the trimmed value", () => {
