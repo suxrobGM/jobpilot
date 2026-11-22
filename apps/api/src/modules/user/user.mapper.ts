@@ -34,6 +34,7 @@ export const PROFILE_SELECT = {
   eeoVeteranStatus: true,
   eeoDisabilityStatus: true,
   agentNotes: true,
+  browserExtensionToken: true,
   updatedAt: true,
 } satisfies Prisma.ProfileSelect;
 

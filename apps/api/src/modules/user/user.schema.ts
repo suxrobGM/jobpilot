@@ -57,6 +57,7 @@ const userViewSchema = z.object({
   eeoDisabilityStatus: z.string().nullable(),
   primaryResumeId: z.uuid().nullable(),
   agentNotes: z.string(),
+  browserExtensionToken: z.string(),
   references: z.array(userReferenceSchema),
   salaryPreferences: z.array(userSalaryPreferenceSchema),
   updatedAt: z.date(),

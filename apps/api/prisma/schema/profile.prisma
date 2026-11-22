@@ -50,6 +50,9 @@ model Profile {
   // Standing user-authored guidance for the agent (e.g. "3 years of experience").
   agentNotes String @default("") @map("agent_notes")
 
+  // Playwright Extension token for the user's browser profile; the PTY host reads it into PLAYWRIGHT_MCP_EXTENSION_TOKEN.
+  browserExtensionToken String @default("") @map("browser_extension_token")
+
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
 
