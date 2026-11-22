@@ -96,7 +96,7 @@ internal sealed class CycleRunner(IPilotAgent agent, IPilotApi api, TimeProvider
 
         // Always run Start: it no-ops on a matching session and upgrades an interactive one to
         // unattended, which must happen before SendCycleAsync types into it.
-        if (agent.Start(pairing))
+        if (await agent.StartAsync(pairing, ct))
         {
             await Task.Delay(StartupGrace, time, ct);
         }

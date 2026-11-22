@@ -6,7 +6,9 @@ namespace JobPilot.Terminal.Sessions;
 /// <summary>What a provider process gets on top of the host's own environment, which Pty.Net merges it over.</summary>
 internal static class SessionEnvironment
 {
-    public static Dictionary<string, string> Build(InstallPaths paths, ApiConnection api)
+    /// <param name="extensionToken">Emitted even when empty: an omitted key would inherit a stale ambient
+    /// PLAYWRIGHT_MCP_EXTENSION_TOKEN from the host env, which Pty.Net merges these overrides over.</param>
+    public static Dictionary<string, string> Build(InstallPaths paths, ApiConnection api, string? extensionToken = null)
     {
         // macOS ships en_US.UTF-8, not C.UTF-8; without a UTF-8 locale spawned tools mangle non-ASCII.
         var utf8Locale = OperatingSystem.IsMacOS() ? "en_US.UTF-8" : "C.UTF-8";
@@ -35,6 +37,7 @@ internal static class SessionEnvironment
         env["JOBPILOT_API"] = api.Url;
         env["JOBPILOT_API_TOKEN"] = api.Token;
         env["JOBPILOT_WEB"] = api.WebUrl;
+        env["PLAYWRIGHT_MCP_EXTENSION_TOKEN"] = extensionToken ?? "";
         return env;
     }
 }
