@@ -23,4 +23,21 @@ public sealed class SessionEnvironmentTests : IDisposable
         Assert.Equal("", unset["PLAYWRIGHT_MCP_EXTENSION_TOKEN"]);
         Assert.Equal("ext-1", set["PLAYWRIGHT_MCP_EXTENSION_TOKEN"]);
     }
+
+    [Fact]
+    public void ScrubAmbientExtensionToken_RemovesItFromTheProcessEnv()
+    {
+        const string key = "PLAYWRIGHT_MCP_EXTENSION_TOKEN";
+        var prior = Environment.GetEnvironmentVariable(key);
+        Environment.SetEnvironmentVariable(key, "stale");
+        try
+        {
+            SessionEnvironment.ScrubAmbientExtensionToken();
+            Assert.Null(Environment.GetEnvironmentVariable(key));
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable(key, prior);
+        }
+    }
 }
