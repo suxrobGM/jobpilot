@@ -4,11 +4,16 @@
       "command": "npx",
       "args": [
         "@playwright/mcp@latest",
+        "--extension",
+        "--background",
         "--snapshot-mode",
         "none",
-        "--user-data-dir",
-        ".playwright-mcp"
-      ]
+        "--session-name",
+        "JobPilot",
+        "--session-color",
+        "blue"
+      ],
+      "envVarsForward": ["PLAYWRIGHT_MCP_EXTENSION_TOKEN"]
     },
     "upwork": {
       "type": "http",

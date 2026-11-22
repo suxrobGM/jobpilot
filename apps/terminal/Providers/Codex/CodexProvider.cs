@@ -21,7 +21,7 @@ internal sealed class CodexProvider : Provider
         ["--no-alt-screen", "--approve-for-me", .. CodexConfig.Overrides(pluginDir, logger, ExecutablePath.Find).SelectMany(o => new[] { "-c", o })];
 
     /// <summary>Codex discovers skills from .agents/skills and agents from .codex/agents, both wholly ours to rebuild.</summary>
-    public override void PrepareWorkspace(InstallPaths paths)
+    public override void PrepareWorkspace(InstallPaths paths, ILogger? logger = null)
     {
         var target = Path.Combine(paths.WorkingDir, ".agents", "skills");
         FileTree.DeleteIfExists(target);

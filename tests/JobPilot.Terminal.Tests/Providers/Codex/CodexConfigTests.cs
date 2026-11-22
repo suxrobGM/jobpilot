@@ -1,3 +1,5 @@
+using System.Text.Json;
+using JobPilot.Terminal.Hosting;
 using JobPilot.Terminal.Providers.Codex;
 using JobPilot.Terminal.Tests.Support;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -91,5 +93,65 @@ public sealed class CodexConfigTests : IDisposable
 
         temp.File(Path.Combine("settings", "codex.json"), "{ not json");
         Assert.Empty(Overrides(_ => null));
+    }
+
+    [Fact]
+    public void Overrides_ForwardsDeclaredEnvVars_ByNameOnly()
+    {
+        temp.File(
+            ".mcp.json",
+            """{"mcpServers":{"playwright":{"command":"npx","envVarsForward":["PLAYWRIGHT_MCP_EXTENSION_TOKEN"]}}}""");
+
+        Assert.Contains(
+            "mcp_servers.playwright.env_vars=[\"PLAYWRIGHT_MCP_EXTENSION_TOKEN\"]",
+            Overrides(_ => "/usr/bin/npx"));
+    }
+
+    [Fact]
+    public void Overrides_SkipsEnvVars_OnRemoteServers()
+    {
+        temp.File(
+            ".mcp.json",
+            """{"mcpServers":{"upwork":{"type":"http","url":"https://mcp.upwork.com/mcp","envVarsForward":["X"]}}}""");
+
+        Assert.Equal(["mcp_servers.upwork.url=\"https://mcp.upwork.com/mcp\""], Overrides(_ => null));
+    }
+
+    [Fact]
+    public void Overrides_WarnsOnUnknownServerFields()
+    {
+        var logger = new ListLogger();
+        temp.File(".mcp.json", """{"mcpServers":{"playwright":{"command":"npx","bogusField":true}}}""");
+
+        CodexConfig.Overrides(temp.Root, logger, _ => "/usr/bin/npx");
+
+        Assert.Contains(logger.Messages, m => m.Contains("bogusField"));
+    }
+
+    // The shipped manifest is the source of truth all three translators consume; pinning its playwright
+    // entry keeps translator output and this test honest.
+    [Fact]
+    public void RealManifest_PlaywrightUsesExtensionMode_InBackground()
+    {
+        var root = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "../../../../.."));
+        var json = File.ReadAllText(Path.Combine(root, "plugin", ".mcp.json"));
+        var manifest = JsonSerializer.Deserialize(json, AppJsonContext.Default.PluginMcpFile);
+        var playwright = Assert.Single(manifest!.McpServers!, kv => kv.Key == "playwright").Value;
+
+        Assert.NotNull(playwright.Args);
+        Assert.Equal(
+            [
+                "@playwright/mcp@latest",
+                "--extension",
+                "--background",
+                "--snapshot-mode",
+                "none",
+                "--session-name",
+                "JobPilot",
+                "--session-color",
+                "blue",
+            ],
+            playwright.Args);
+        Assert.Equal(["PLAYWRIGHT_MCP_EXTENSION_TOKEN"], playwright.EnvVarsForward);
     }
 }
