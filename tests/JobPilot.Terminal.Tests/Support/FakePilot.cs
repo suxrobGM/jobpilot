@@ -70,16 +70,16 @@ internal sealed class FakePilot : IPilotAgent, IPilotApi
     /// <summary>Force Start to report a spawn even with a session already running (the unattended upgrade).</summary>
     public bool ForceStart { get; set; }
 
-    public bool Start(PilotPairing pairing)
+    public Task<bool> StartAsync(PilotPairing pairing, CancellationToken ct)
     {
         if (RunningProvider is not null && !ForceStart)
         {
-            return false;
+            return Task.FromResult(false);
         }
 
         Record("start");
         RunningProvider = pairing.Provider;
-        return true;
+        return Task.FromResult(true);
     }
 
     public Task SendCycleAsync(Provider provider, string runId, CancellationToken ct)

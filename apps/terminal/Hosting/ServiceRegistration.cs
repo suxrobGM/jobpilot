@@ -37,6 +37,7 @@ public static class ServiceRegistration
         services.AddSingleton<PairingStore>();
         services.AddSingleton(TimeProvider.System);
         services.AddSingleton<IPilotApi, PilotApi>();
+        services.AddSingleton<ExtensionTokenResolver>();
         services.AddSingleton<UsageMeter>();
         services.AddHostedSingleton<StepRecorder>();
         services.AddSingleton<IPilotAgent, PilotAgent>();
