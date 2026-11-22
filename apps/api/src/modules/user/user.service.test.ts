@@ -49,6 +49,24 @@ describe("update agentNotes", () => {
   });
 });
 
+describe("update browserExtensionToken", () => {
+  it("leaves the column untouched when the key is absent", async () => {
+    const { svc, updateData } = updateService();
+    await svc.update("u1", baseBody());
+    expect("browserExtensionToken" in updateData()!).toBe(false);
+  });
+
+  it("writes the column, including the empty-string unset", async () => {
+    const first = updateService();
+    await first.svc.update("u1", baseBody({ browserExtensionToken: "tok-123" }));
+    expect(first.updateData()!.browserExtensionToken).toBe("tok-123");
+
+    const second = updateService();
+    await second.svc.update("u1", baseBody({ browserExtensionToken: "" }));
+    expect(second.updateData()!.browserExtensionToken).toBe("");
+  });
+});
+
 describe("get agentNotes", () => {
   it("selects agent_notes for the user aggregate", async () => {
     let select: Record<string, unknown> | undefined;
@@ -70,7 +88,9 @@ describe("get agentNotes", () => {
     };
     const svc = new UserService(db as unknown as PrismaClient);
     await svc.get("u1");
-    expect((select!.profile as { select: Record<string, unknown> }).select.agentNotes).toBe(true);
+    const profileSelect = (select!.profile as { select: Record<string, unknown> }).select;
+    expect(profileSelect.agentNotes).toBe(true);
+    expect(profileSelect.browserExtensionToken).toBe(true);
   });
 });
 
@@ -105,6 +125,7 @@ describe("userAggregateSchema", () => {
       eeoDisabilityStatus: null,
       primaryResumeId: null,
       agentNotes: "3 years of experience",
+      browserExtensionToken: "tok-123",
       references: [],
       salaryPreferences: [],
       updatedAt: new Date(),
@@ -116,5 +137,6 @@ describe("userAggregateSchema", () => {
       resumes: [],
     });
     expect(parsed.user.agentNotes).toBe("3 years of experience");
+    expect(parsed.user.browserExtensionToken).toBe("tok-123");
   });
 });

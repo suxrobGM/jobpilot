@@ -35,3 +35,30 @@ describe("agentNotes", () => {
     );
   });
 });
+
+describe("browserExtensionToken", () => {
+  // Optional like agentNotes: an absent key must leave the stored token alone.
+  it("is optional with no default", () => {
+    const result = userUpdateSchema.parse(body());
+    expect("browserExtensionToken" in result).toBe(false);
+    expect(result.browserExtensionToken).toBeUndefined();
+  });
+
+  it("trims the value and keeps an empty string", () => {
+    expect(
+      userUpdateSchema.parse(body({ browserExtensionToken: "  tok-123  " })).browserExtensionToken,
+    ).toBe("tok-123");
+    expect(userUpdateSchema.parse(body({ browserExtensionToken: "  " })).browserExtensionToken).toBe(
+      "",
+    );
+  });
+
+  it("caps at 512 characters on the trimmed value", () => {
+    expect(
+      userUpdateSchema.safeParse(body({ browserExtensionToken: "x".repeat(512) })).success,
+    ).toBe(true);
+    expect(
+      userUpdateSchema.safeParse(body({ browserExtensionToken: "x".repeat(513) })).success,
+    ).toBe(false);
+  });
+});
