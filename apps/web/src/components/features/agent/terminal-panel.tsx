@@ -84,7 +84,10 @@ async function openSession(
 ): Promise<boolean> {
   terminal.writeln(notice(DIM, "connecting…"));
 
-  const { data, error } = await api.auth.tokens.terminal.post();
+  const [{ data, error }, userResult] = await Promise.all([
+    api.auth.tokens.terminal.post(),
+    api.user.get(),
+  ]);
   if (signal.aborted) {
     return false;
   }
@@ -107,6 +110,7 @@ async function openSession(
       apiToken: data.token,
       webUrl: window.location.origin,
       apiUrl: API_BASE_URL,
+      browserExtensionToken: userResult.data?.user.browserExtensionToken,
     }).finally(() => {
       pendingStart = null;
     });

@@ -101,6 +101,8 @@ interface StartOptions {
   webUrl: string;
   /** Backend base URL the web talks to, injected into the PTY as JOBPILOT_API so the agent hits the same (possibly remote) API. */
   apiUrl: string;
+  /** Playwright Extension token for this session only; "" clears a stale cached copy on the host. */
+  browserExtensionToken?: string;
 }
 
 export function startSession(options: StartOptions): Promise<SessionStatus> {
@@ -126,6 +128,8 @@ interface PairPilotOptions {
   webUrl: string;
   /** The signed-in account, so a host paired to someone else gets re-paired. */
   userId: string;
+  /** Playwright Extension token cached into pilot.json; "" clears, absent leaves the stored value. */
+  browserExtensionToken?: string;
 }
 
 /** Pairs the host with this account; its loop runs whenever it is paired. */
