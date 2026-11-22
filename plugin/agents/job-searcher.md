@@ -37,8 +37,8 @@ Read `GET /api/pilot` `config.dealBreakers` once.
 
 ## Browser
 
-- The caller owns tab 0. Work in your own tab. Before returning, close every tab but 0 and select
-  it.
+- Your tabs open in the user's browser inside the `JobPilot` tab group. Work in your own tab; before
+  returning, close every tab you opened.
 - Close cookie banners and popups first; `browser_wait_for` after navigation and submits.
 - Snapshot by `ref` (header, search form, results list), never the whole page; one snapshot per
   page change. A results list over ~4k tokens: narrow further.

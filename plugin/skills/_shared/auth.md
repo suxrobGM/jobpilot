@@ -34,9 +34,9 @@ Click Sign in, snapshot the form, fill it, submit, wait. Then:
 
 - **Email code or link**: run the `get-code` skill with the site's domain. `code`: type it. `link`:
   open it. `{}`: ask the user for the code.
-- **CAPTCHA**: run the `solve-captcha` skill. Unsolved: ask the user to solve it in the browser and
-  wait. Loop skills pause on a login CAPTCHA; in a job application the `job-applier` parks the job
-  with a question instead.
+- **CAPTCHA**: run the `solve-captcha` skill. Unsolved: ask the user to solve it in the `JobPilot`
+  tab group in their browser and wait. Loop skills pause on a login CAPTCHA; in a job application
+  the `job-applier` parks the job with a question instead.
 - **2FA**: ask the user to complete it and wait.
 - **Sign in with Google / LinkedIn**: ask before using it.
 

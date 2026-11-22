@@ -39,8 +39,8 @@ answers such as `relocation` or `start_date`). Resume: `resumeId`, else `user.pr
 
 ## Browser
 
-- The caller owns tab 0. Work in your own tab. Before returning, close every tab but 0 and select
-  it, unless a step says to leave yours open.
+- Your tabs open in the user's browser inside the `JobPilot` tab group. Work in your own tab; before
+  returning, close every tab you opened, unless a step says to leave yours open for the user.
 - Close cookie banners and modals first. `browser_wait_for` after each navigation and submit;
   refs from before a page change are stale.
 - Snapshot by `ref` (header, form, one fieldset), never the whole page; one snapshot per page
@@ -53,7 +53,8 @@ Logged out (a Sign in control or password field in the header): `GET /api/creden
 exactly. Registration, wrong password, email codes, CAPTCHA and SSO follow
 `$JOBPILOT_SKILLS_ROOT/_shared/auth.md`. Unrecoverable: with `userAsked`, leave the sign-in tab open
 and return `needs_user`, `category:"verification"`, `kind:"approval"`, `question` "Sign in to
-<board> in the open browser tab, then choose Signed in.", `options` `["Signed in", "Skip"]`.
+<board> in the JobPilot tab group in your browser, then choose Signed in.", `options` `["Signed in",
+"Skip"]`.
 Otherwise `failed`, `Login failed for <board>`.
 
 ## Procedure
@@ -70,7 +71,8 @@ step 8.
 2. **Log in** (above).
 3. **Gate.** Snapshot this step. CAPTCHA: the `solve-captcha` skill; unsolved: leave the tab open
    and return `needs_user`, `category:"verification"`, `kind:"approval"`, `question` "Solve the
-   CAPTCHA on <site> in the open browser tab, then choose Solved.", `options` `["Solved", "Skip"]`.
+   CAPTCHA on <site> in the JobPilot tab group in your browser, then choose Solved.",
+   `options` `["Solved", "Skip"]`.
    2FA or payment: leave the tab open, return `needs_user` with `category` `verification` or
    `payment`.
 4. **Blockers** (below) return now, before any tailoring or letter.
@@ -143,7 +145,7 @@ radios: `browser_click`. Files: `browser_file_upload`. For a widget the step sna
 
 ## Result
 
-Close your tabs (except one left open above), select tab 0, and return one of:
+Close your tabs (except one left open above) and return one of:
 
 ```json
 { "outcome": "applied", "appliedAt": "...", "matchScore": 0, "resumeId": "...", "resumeVariantId": "...", "note": null }

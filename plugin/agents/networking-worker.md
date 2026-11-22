@@ -45,8 +45,8 @@ pick the best match:
 4. The email pattern (`first.last@`, `flast@`), MX-checked where possible: `emailSource:"guessed"`
    with a confidence.
 
-Read pages with `WebFetch`. Use a narrowed `browser_snapshot` in your own tab only for a page that
-needs rendering, and close the tab before returning. No usable contact:
+Read pages with `WebFetch`. Use a narrowed `browser_snapshot` in your own tab in the `JobPilot` tab
+group only for a page that needs rendering, and close the tab before returning. No usable contact:
 `{ "found": false, "reason": "..." }`.
 
 ## 2. Write

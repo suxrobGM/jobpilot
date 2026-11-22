@@ -34,8 +34,8 @@ Read once: `GET /api/user` (`requiresSponsorship`, `willingToRelocate`, `preferr
 
 ## Browser
 
-- The caller owns tab 0. Open one tab and reuse it for every row. Before returning, close every tab
-  but 0 and select it.
+- Your tabs open in the user's browser inside the `JobPilot` tab group. Open one tab and reuse it for
+  every row, and close it before returning.
 - Close cookie banners and modals first; `browser_wait_for` after each navigation.
 - Snapshot the posting body by `ref`, never the whole page; one snapshot per page change. Over
   ~12 KB: narrow further.
