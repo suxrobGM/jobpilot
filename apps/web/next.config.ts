@@ -14,7 +14,6 @@ const config: NextConfig = {
   reactCompiler: true,
   experimental: {
     turbopackRustReactCompiler: true,
-    turbopackGc: true,
   },
   typedRoutes: true,
   allowedDevOrigins: ["127.0.0.1"],
