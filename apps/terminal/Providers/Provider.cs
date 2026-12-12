@@ -5,6 +5,9 @@ namespace JobPilot.Terminal.Providers;
 
 public sealed record ProviderInfo(string Id, string DisplayName);
 
+/// <summary>The CLI range this provider was tested against; null bounds mean untested.</summary>
+public sealed record ProviderVersionRange(string Floor, string Ceiling);
+
 /// <summary>An agent CLI the host can launch. Defaults describe Claude Code; Codex overrides its quirks.</summary>
 public abstract class Provider
 {
@@ -59,6 +62,15 @@ public abstract class Provider
 
     /// <summary>Byte pattern the TUI emits once its input reader is attached; null when the provider has none.</summary>
     public virtual byte[]? InputReadyPattern => null;
+
+    /// <summary>The CLI versions this provider was tested with; null when the provider declares no contract.</summary>
+    public virtual ProviderVersionRange? SupportedVersions => null;
+
+    /// <summary>Arguments that print the CLI version, used only when <see cref="SupportedVersions"/> is set.</summary>
+    public virtual string[] VersionArgs => ["--version"];
+
+    /// <summary>stdout prefix that marks the version banner; null parses a bare version line only.</summary>
+    public virtual string? VersionLinePrefix => null;
 
     public virtual int SubmitKeyPresses(string command) => 1;
 }
