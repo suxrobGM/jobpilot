@@ -16,6 +16,7 @@ import { AgentInstallCard } from "./agent-install-card";
 import { AgentOfflineCard } from "./agent-offline-card";
 import { AgentOrb } from "./agent-orb";
 import { AgentRemoteCard } from "./agent-remote-card";
+import { ProviderVersionBanner } from "./provider-version-banner";
 import { SetupOnComputerCard } from "./setup-on-computer-card";
 import { TerminalPanel } from "./terminal-panel";
 import { PendingRestartCard } from "./update/pending-restart-card";
@@ -168,6 +169,7 @@ function TerminalTabBody(props: TerminalTabBodyProps): ReactElement {
             onUpdating={() => beginPending("updating")}
           />
         )}
+        {status && <ProviderVersionBanner provider={provider} providers={status.providers} />}
         <TerminalPanel key={`${provider}-${terminalRevision}`} provider={provider} />
       </>
     );

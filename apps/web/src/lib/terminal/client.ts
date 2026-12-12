@@ -9,9 +9,15 @@ export const TERMINAL_PROTOCOL_URL = "jobpilot://start";
 
 export type TerminalProviderId = "claude" | "codex" | "devin";
 
-interface TerminalProviderInfo {
+export interface TerminalProviderInfo {
   id: TerminalProviderId;
   displayName: string;
+  /** The CLI version the host read; null when it could not, or the provider declares no range. */
+  version?: string | null;
+  /** Absent on hosts older than the version probe, and for providers without a declared range. */
+  versionStatus?: "supported" | "tooOld" | "tooNew" | "unknown" | null;
+  versionFloor?: string | null;
+  versionCeiling?: string | null;
 }
 
 /** Autonomous pilot-mode health from the host's /healthz. Additive; absent on older hosts. */

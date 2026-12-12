@@ -13,6 +13,8 @@ interface AgentStorage {
   everReachable: boolean;
   /** Last-reported host capability: the jobpilot:// scheme is registered, so it can be relaunched from the browser. */
   canRelaunch: boolean;
+  /** `<provider>:<version>` keys the user dismissed; a different CLI version surfaces again. */
+  dismissedProviderVersions?: string[];
 }
 
 const storageListeners = new Set<() => void>();
@@ -53,6 +55,18 @@ export function subscribeAgentStorage(listener: () => void): () => void {
   return () => {
     storageListeners.delete(listener);
   };
+}
+
+export function readDismissedProviderVersions(): string[] {
+  return readAgentStorage()?.dismissedProviderVersions ?? [];
+}
+
+/** Dismissing is per provider and version, so a CLI update re-surfaces the banner. */
+export function dismissProviderVersion(key: string): void {
+  const current = readDismissedProviderVersions();
+  if (!current.includes(key)) {
+    patchAgentStorage({ dismissedProviderVersions: [...current, key] });
+  }
 }
 
 export function readStoredProvider(): TerminalProviderId {
