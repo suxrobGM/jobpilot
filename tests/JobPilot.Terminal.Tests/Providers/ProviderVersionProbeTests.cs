@@ -33,6 +33,7 @@ public sealed class ProviderVersionProbeTests
     [Theory]
     [InlineData("3000.17.16\n", "3000.17.16")]
     [InlineData("v3000.17.16 (fd34b432f577)\n", "3000.17.16")]
+    [InlineData("3000.17.16\t(fd34b432f577)\n", "3000.17.16")]
     public void Parse_AcceptsABareTokenLine_WhenNoBannerLineMatches(string stdout, string expected) =>
         Assert.Equal(expected, ProviderVersionProbe.Parse(stdout, null));
 

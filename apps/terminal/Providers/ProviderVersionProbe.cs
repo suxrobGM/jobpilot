@@ -30,7 +30,7 @@ public sealed class ProviderVersionProbe
     private static readonly TimeSpan Budget = TimeSpan.FromSeconds(5);
     private static readonly Regex VersionToken = new(@"\d+(\.\d+){1,2}", RegexOptions.Compiled);
     private static readonly Regex BareTokenLine = new(
-        @"^v?\d+(\.\d+){1,2}(\s+\([0-9a-f]+\))?$",
+        @"^(v?\d+(?:\.\d+){1,2})(?:\s+\([0-9a-f]+\))?$",
         RegexOptions.Compiled | RegexOptions.IgnoreCase);
 
     private readonly ConcurrentDictionary<string, CacheEntry> cache = new();
@@ -141,10 +141,10 @@ public sealed class ProviderVersionProbe
 
         foreach (var line in lines)
         {
-            var trimmed = line.Trim();
-            if (BareTokenLine.IsMatch(trimmed))
+            // Take the captured token, not the first space-separated word: the hash may follow a tab.
+            if (BareTokenLine.Match(line.Trim()) is { Success: true } match)
             {
-                return trimmed.Split(' ')[0].TrimStart('v', 'V');
+                return match.Groups[1].Value.TrimStart('v', 'V');
             }
         }
 
