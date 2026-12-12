@@ -204,6 +204,27 @@ public sealed class ProviderVersionProbeTests
         Assert.Equal(0, spawned);
     }
 
+    [Fact]
+    public void Launch_QuotesAShimPath_ForCmd()
+    {
+        var (file, args) = ProviderVersionProbe.Launch(
+            @"C:\Users\Ava Smith\AppData\Local\devin.cmd",
+            ["--version"],
+            needsShell: true);
+
+        Assert.Equal("cmd.exe", file);
+        Assert.Equal(["/c", "\"\"C:\\Users\\Ava Smith\\AppData\\Local\\devin.cmd\" --version\""], args);
+    }
+
+    [Fact]
+    public void Launch_SpawnsAnExecutableDirectly()
+    {
+        var (file, args) = ProviderVersionProbe.Launch("/usr/local/bin/devin", ["--version"], needsShell: false);
+
+        Assert.Equal("/usr/local/bin/devin", file);
+        Assert.Equal(["--version"], args);
+    }
+
     private static ProviderVersionProbe Probe(ProbeRunner runner) =>
         new(runner, TimeProvider.System, _ => "/fake/devin");
 

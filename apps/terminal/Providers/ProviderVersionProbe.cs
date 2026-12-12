@@ -91,7 +91,7 @@ public sealed class ProviderVersionProbe
                 return Unknown();
             }
 
-            var (file, args) = Launch(path, provider.VersionArgs);
+            var (file, args) = Launch(path, provider.VersionArgs, ExecutablePath.NeedsShell(path));
             using var budget = CancellationTokenSource.CreateLinkedTokenSource(ct);
             budget.CancelAfter(Budget);
 
@@ -115,8 +115,8 @@ public sealed class ProviderVersionProbe
     private static ProviderVersion Unknown() => new(null, ProviderVersion.Unknown);
 
     /// <summary>A Windows shim needs the interpreter, and cmd strips the first and last quote.</summary>
-    private static (string File, IReadOnlyList<string> Args) Launch(string path, string[] args) =>
-        ExecutablePath.NeedsShell(path)
+    internal static (string File, IReadOnlyList<string> Args) Launch(string path, string[] args, bool needsShell) =>
+        needsShell
             ? ("cmd.exe", ["/c", $"\"\"{path}\" {string.Join(' ', args)}\""])
             : (path, args);
 
