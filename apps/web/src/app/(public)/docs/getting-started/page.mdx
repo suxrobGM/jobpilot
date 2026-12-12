@@ -13,8 +13,9 @@ applying. Setup takes about ten minutes.
 
 ## What you need
 
-- A [Claude Code](https://claude.com/claude-code) or [Codex](https://openai.com/codex)
-  subscription. The agent runs on it, so you don't need an API key.
+- A [Claude Code](https://claude.com/claude-code), [Codex](https://openai.com/codex),
+  or [Devin](https://devin.ai) subscription. The agent runs on it, so you don't
+  need an API key.
 - Windows, macOS, or Linux.
 - [Node.js](https://nodejs.org) 22 or newer.
 
@@ -36,17 +37,24 @@ codex plugin marketplace add suxrobGM/codex-plugins
 codex plugin add jobpilot@sukhrob-codex-plugins
 ```
 
+Devin needs no plugin: sign in once with `devin auth login`, and the host writes
+the skills into the session workspace when it starts. JobPilot is tested with
+Devin CLI **3000.15.14 to 3000.17.16**. Outside that range the agent drawer shows
+a warning and the agent may misbehave; update Devin, or wait for a JobPilot
+release that covers the newer build.
+
 ## 2. Run setup
 
-In a new session, run `/jobpilot:setup` in Claude Code or `$setup` in Codex.
+In a new session, run `/jobpilot:setup` in Claude Code, `$setup` in Codex, or
+`/setup` in Devin.
 
 Setup installs the terminal host, a small program that runs the agent, then
 starts it and opens JobPilot in your browser. Running setup again updates the
 host.
 
 The agent button at the bottom of the left rail opens the **agent drawer**.
-That's where you watch the agent work and switch between Claude Code and
-Codex.
+That's where you watch the agent work and switch between Claude Code, Codex,
+and Devin.
 
 To start the agent again later:
 
