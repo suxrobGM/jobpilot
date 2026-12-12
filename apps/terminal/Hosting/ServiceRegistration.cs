@@ -6,6 +6,7 @@ using JobPilot.Terminal.Pilot.Agent;
 using JobPilot.Terminal.Pilot.Api;
 using JobPilot.Terminal.Pilot.Pairing;
 using JobPilot.Terminal.Pilot.Telemetry;
+using JobPilot.Terminal.Providers;
 using JobPilot.Terminal.Sessions;
 using JobPilot.Terminal.Sessions.Relay;
 
@@ -29,6 +30,7 @@ public static class ServiceRegistration
         services.AddSingleton<HostInstall>();
         services.AddSingleton<HostStatus>();
         services.AddSingleton<UrlScheme>();
+        services.AddSingleton<ProviderVersionProbe>();
 
         services.AddHostedSingleton<ScratchCleaner>();
         services.AddSingleton<TerminalSession>();

@@ -30,13 +30,13 @@ public static class PilotEndpoints
 {
     public static void MapPilotEndpoints(this WebApplication app)
     {
-        app.MapPut("/pilot/pairing", Results<Ok<StatusResponse>, ProblemHttpResult> (
-            PairingRequest request, PairingStore store, HostStatus status) =>
+        app.MapPut("/pilot/pairing", async (
+            PairingRequest request, PairingStore store, HostStatus status, CancellationToken ct) =>
         {
             var provider = Provider.Parse(request.Provider);
             if (!ApiConnection.TryParse(request.ApiToken, request.ApiUrl, request.WebUrl, out var api, out var problem))
             {
-                return Problems.BadRequest(problem);
+                return (IResult)Problems.BadRequest(problem);
             }
 
             store.Save(new PilotPairing
@@ -45,20 +45,20 @@ public static class PilotEndpoints
                 Api = api,
                 UserId = request.UserId,
             });
-            return TypedResults.Ok(status.Get());
+            return (IResult)TypedResults.Ok(await status.GetAsync(ct));
         });
 
-        app.MapDelete("/pilot/pairing", (PairingStore store, HostStatus status) =>
+        app.MapDelete("/pilot/pairing", async (PairingStore store, HostStatus status, CancellationToken ct) =>
         {
             store.Clear();
-            return TypedResults.Ok(status.Get());
+            return (IResult)TypedResults.Ok(await status.GetAsync(ct));
         });
 
         // Ends the hold the user's typing put on new runs.
-        app.MapDelete("/pilot/hold", (TerminalSession terminal, HostStatus status) =>
+        app.MapDelete("/pilot/hold", async (TerminalSession terminal, HostStatus status, CancellationToken ct) =>
         {
             terminal.ResetLastUserInput();
-            return TypedResults.Ok(status.Get());
+            return (IResult)TypedResults.Ok(await status.GetAsync(ct));
         });
     }
 }

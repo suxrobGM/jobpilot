@@ -3,8 +3,6 @@ using JobPilot.Terminal.Providers.Codex;
 
 namespace JobPilot.Terminal.Providers;
 
-public sealed record ProviderInfo(string Id, string DisplayName);
-
 /// <summary>The CLI range this provider was tested against; null bounds mean untested.</summary>
 public sealed record ProviderVersionRange(string Floor, string Ceiling);
 
@@ -17,16 +15,12 @@ public abstract class Provider
 
     public static readonly Provider[] All = [Claude, Codex, Devin];
 
-    public static readonly ProviderInfo[] Infos = [.. All.Select(p => p.Info)];
-
     public abstract string Id { get; }
 
     public abstract string DisplayName { get; }
 
     /// <summary>Executable to spawn.</summary>
     public abstract string Executable { get; }
-
-    public ProviderInfo Info => new(Id, DisplayName);
 
     /// <summary>Resolves an id case-insensitively; a blank id means Claude.</summary>
     /// <exception cref="ArgumentException">The id is not a known provider.</exception>

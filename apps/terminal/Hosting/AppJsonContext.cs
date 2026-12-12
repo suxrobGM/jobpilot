@@ -22,6 +22,7 @@ namespace JobPilot.Terminal.Hosting;
 [JsonSerializable(typeof(PairingRequest))]
 [JsonSerializable(typeof(BrowserMessage))]
 [JsonSerializable(typeof(StatusResponse))]
+[JsonSerializable(typeof(ProviderStatus))]
 [JsonSerializable(typeof(PairingFile))]
 [JsonSerializable(typeof(PilotActivity))]
 [JsonSerializable(typeof(PilotTaskList))]

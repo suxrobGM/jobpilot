@@ -7,7 +7,8 @@ public static class HostEndpoints
 {
     public static void MapHostEndpoints(this WebApplication app)
     {
-        app.MapGet("/healthz", (HostStatus status) => TypedResults.Ok(status.Get()));
+        app.MapGet("/healthz", async (HostStatus status, CancellationToken ct) =>
+            TypedResults.Ok(await status.GetAsync(ct)));
 
         // Stopping the host stops the session; pilot.json survives, so the next start stays paired and resumes.
         app.MapPost("/shutdown", (IHostApplicationLifetime lifetime) =>
