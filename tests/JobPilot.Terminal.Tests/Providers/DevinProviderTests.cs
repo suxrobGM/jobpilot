@@ -40,6 +40,45 @@ public sealed class DevinProviderTests : IDisposable
     }
 
     [Fact]
+    public void SupportedVersions_DeclaresTheTestedRange()
+    {
+        var range = Provider.Devin.SupportedVersions;
+
+        Assert.NotNull(range);
+        Assert.Equal("3000.11.92", range.Floor);
+        Assert.Equal("3000.17.16", range.Ceiling);
+    }
+
+    [Fact]
+    public void SupportedVersions_BoundsAreOrderedTriples()
+    {
+        var range = Provider.Devin.SupportedVersions!;
+
+        Assert.True(Triple(range.Floor) <= Triple(range.Ceiling));
+    }
+
+    [Fact]
+    public void VersionLinePrefix_IsTheDevinBannerPrefix()
+    {
+        Assert.Equal("devin ", Provider.Devin.VersionLinePrefix);
+    }
+
+    [Fact]
+    public void ProvidersWithoutAContract_DeclareNoRangeOrPrefix()
+    {
+        Assert.Null(Provider.Claude.SupportedVersions);
+        Assert.Null(Provider.Codex.SupportedVersions);
+        Assert.Null(Provider.Claude.VersionLinePrefix);
+        Assert.Null(Provider.Codex.VersionLinePrefix);
+    }
+
+    private static Version Triple(string value)
+    {
+        var parts = value.Split('.').Select(int.Parse).ToArray();
+        return new Version(parts[0], parts.Length > 1 ? parts[1] : 0, parts.Length > 2 ? parts[2] : 0);
+    }
+
+    [Fact]
     public void PrepareWorkspace_CopiesSkills_KeepingSetup()
     {
         temp.File(Path.Combine("plugin", "skills", "pilot", "SKILL.md"), "# pilot");

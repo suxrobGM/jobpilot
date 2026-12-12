@@ -22,7 +22,7 @@ internal sealed class DevinProvider : Provider
     public override string SkillCommand(string skill) => $"/{skill}";
 
     // Oldest build still on disk to the build the provider was last exercised on; see SPEC R7.
-    public override ProviderVersionRange SupportedVersions => new("3000.15.14", "3000.17.16");
+    public override ProviderVersionRange SupportedVersions => new("3000.11.92", "3000.17.16");
 
     // The banner is "devin <version> (<hash>)"; the trailing space keeps a devin-prefixed notice out.
     public override string? VersionLinePrefix => "devin ";

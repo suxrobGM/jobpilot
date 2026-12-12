@@ -22,7 +22,7 @@ const PLUGIN_STEP_COPY: Record<TerminalProviderId, string> = {
   claude: "Run these in Claude Code. The terminal, desktop app, and VS Code extension all work.",
   codex: "Run these in a terminal where the Codex CLI is installed.",
   devin:
-    "No plugin to install — sign in once, and the agent gets its skills when it starts. Tested with Devin CLI 3000.15.14 to 3000.17.16.",
+    "No plugin to install — sign in once, and the agent gets its skills when it starts. Tested with Devin CLI 3000.11.92 to 3000.17.16.",
 };
 
 const SETUP_STEP_COPY: Record<TerminalProviderId, string> = {
