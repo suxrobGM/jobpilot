@@ -45,7 +45,10 @@ public class AppJsonContextTests
                 Status = "ok",
                 Session = "stopped",
                 Provider = "claude",
-                Providers = [new ProviderInfo("claude", "Claude Code")],
+                Providers =
+                [
+                    new ProviderStatus("claude", "Claude Code", null, null, null, null),
+                ],
                 HostVersion = "2.0.8",
                 CanRelaunch = true,
                 CanUpdate = false,
@@ -57,6 +60,31 @@ public class AppJsonContextTests
         Assert.Contains("\"canRelaunch\":true", json);
         Assert.Contains("\"displayName\":\"Claude Code\"", json);
         Assert.DoesNotContain("HostVersion", json);
+    }
+
+    [Fact]
+    public void StatusResponse_CarriesTheVersionVerdict_ForAContractProvider()
+    {
+        var json = JsonSerializer.Serialize(
+            new StatusResponse
+            {
+                Status = "ok",
+                Session = "stopped",
+                Provider = "devin",
+                Providers =
+                [
+                    new ProviderStatus("devin", "Devin", "3000.17.16", "supported", "3000.15.14", "3000.17.16"),
+                    new ProviderStatus("claude", "Claude Code", null, null, null, null),
+                ],
+                HostVersion = "2.4.2",
+                Pilot = new PilotStatus { Paired = false },
+            },
+            AppJsonContext.Default.StatusResponse);
+
+        Assert.Contains(
+            "\"version\":\"3000.17.16\",\"versionStatus\":\"supported\",\"versionFloor\":\"3000.15.14\",\"versionCeiling\":\"3000.17.16\"",
+            json);
+        Assert.Contains("\"id\":\"claude\",\"displayName\":\"Claude Code\",\"version\":null,\"versionStatus\":null", json);
     }
 
     [Fact]

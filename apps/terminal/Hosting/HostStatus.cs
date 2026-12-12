@@ -5,6 +5,15 @@ using JobPilot.Terminal.Sessions;
 
 namespace JobPilot.Terminal.Hosting;
 
+/// <summary>One provider as the dashboard sees it; the version fields are null without a contract.</summary>
+public sealed record ProviderStatus(
+    string Id,
+    string DisplayName,
+    string? Version,
+    string? VersionStatus,
+    string? VersionFloor,
+    string? VersionCeiling);
+
 /// <summary>What /healthz and every control endpoint return.</summary>
 public sealed record StatusResponse
 {
@@ -17,7 +26,7 @@ public sealed record StatusResponse
     /// <summary>The running or last started provider.</summary>
     public required string Provider { get; init; }
 
-    public required ProviderInfo[] Providers { get; init; }
+    public required ProviderStatus[] Providers { get; init; }
 
     public required string HostVersion { get; init; }
 
@@ -32,18 +41,37 @@ public sealed record StatusResponse
     public required PilotStatus Pilot { get; init; }
 }
 
-public sealed class HostStatus(TerminalSession session, HostInstall install, UrlScheme scheme, PilotLoop pilot)
+public sealed class HostStatus(
+    TerminalSession session,
+    HostInstall install,
+    UrlScheme scheme,
+    PilotLoop pilot,
+    ProviderVersionProbe probe)
 {
-    public StatusResponse Get() => new()
+    public async Task<StatusResponse> GetAsync(CancellationToken ct = default) => new()
     {
         Status = install.PathsError is null ? "ok" : "degraded",
         Session = session.IsRunning ? "running" : "stopped",
         Provider = session.ActiveProvider.Id,
-        Providers = Provider.Infos,
+        Providers = await Task.WhenAll(Provider.All.Select(provider => DescribeAsync(provider, ct))),
         HostVersion = HostInstall.HostVersion,
         Detail = install.PathsError,
         CanRelaunch = scheme.IsRegistered,
         CanUpdate = install.CanUpdate,
         Pilot = pilot.GetStatus(),
     };
+
+    private async Task<ProviderStatus> DescribeAsync(Provider provider, CancellationToken ct)
+    {
+        var result = await probe.GetAsync(provider, ct);
+        var range = provider.SupportedVersions;
+
+        return new ProviderStatus(
+            provider.Id,
+            provider.DisplayName,
+            result?.Version,
+            result?.Status,
+            range?.Floor,
+            range?.Ceiling);
+    }
 }
