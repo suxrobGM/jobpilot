@@ -19,6 +19,7 @@ public sealed class PilotAgentCycleTests : IDisposable
     private readonly List<FakePtyConnection> spawned = [];
     private readonly TerminalSession terminal;
     private readonly PairingStore store;
+    private readonly TestLogger<PilotAgent> pilotLogs = new();
     private readonly PilotAgent pilot;
 
     public PilotAgentCycleTests()
@@ -38,8 +39,9 @@ public sealed class PilotAgentCycleTests : IDisposable
             api,
             new UsageMeter(),
             new StepRecorder(api),
-            NullLogger<PilotAgent>.Instance,
-            inputReadyTimeout: TimeSpan.FromMilliseconds(400));
+            pilotLogs,
+            inputReadyTimeout: TimeSpan.FromMilliseconds(400),
+            sendQuietMaxWait: TimeSpan.FromMilliseconds(300));
     }
 
     public void Dispose()
@@ -61,6 +63,28 @@ public sealed class PilotAgentCycleTests : IDisposable
 
     private static string Written(FakePtyConnection connection) =>
         string.Concat(connection.Writes.Select(Encoding.UTF8.GetString));
+
+    [Fact]
+    public async Task SendCycle_WarnsAndSendsAnyway_WhenTheTuiNeverGoesQuiet()
+    {
+        // Input written while the TUI draws can reach canonical stdin, so sends hold for a quiet
+        // window; the hold gives up at the deadline and that must be logged, or a stall is invisible.
+        var pairing = NewPairing() with { Provider = Provider.Devin };
+        store.Save(pairing);
+        pilot.Start(pairing);
+        var conn = Live;
+
+        var cycle = pilot.SendCycleAsync(pairing.Provider, "run-quiet", TestContext.Current.CancellationToken);
+        for (var i = 0; i < 20; i++)
+        {
+            conn.PushOutput("redrawing"u8.ToArray());
+            await Task.Delay(40, TestContext.Current.CancellationToken);
+        }
+
+        await cycle;
+        Assert.Contains("/clear", Written(conn));
+        Assert.Contains(pilotLogs.WarningMessages, message => message.Contains("never went quiet"));
+    }
 
     [Fact]
     public async Task SendCycle_WaitsForTheDevinIdleMarker_AfterClear()

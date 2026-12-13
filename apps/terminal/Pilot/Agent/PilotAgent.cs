@@ -38,6 +38,7 @@ public sealed class PilotAgent : IPilotAgent, IDisposable
     private long inputReadyCount;
     private byte[]? markerTail;
     private readonly TimeSpan inputReadyTimeout;
+    private readonly TimeSpan sendQuietMaxWait;
 
     public PilotAgent(
         TerminalSession terminal,
@@ -46,7 +47,8 @@ public sealed class PilotAgent : IPilotAgent, IDisposable
         UsageMeter usage,
         StepRecorder steps,
         ILogger<PilotAgent> logger,
-        TimeSpan? inputReadyTimeout = null)
+        TimeSpan? inputReadyTimeout = null,
+        TimeSpan? sendQuietMaxWait = null)
     {
         this.terminal = terminal;
         this.store = store;
@@ -55,6 +57,7 @@ public sealed class PilotAgent : IPilotAgent, IDisposable
         this.steps = steps;
         this.logger = logger;
         this.inputReadyTimeout = inputReadyTimeout ?? TimeSpan.FromSeconds(30);
+        this.sendQuietMaxWait = sendQuietMaxWait ?? SendQuietMaxWait;
         terminal.Output += OnOutput;
     }
 
@@ -209,11 +212,16 @@ public sealed class PilotAgent : IPilotAgent, IDisposable
 
     private async Task SendAsync(string command, Provider provider, CancellationToken ct)
     {
-        var deadline = DateTimeOffset.UtcNow + SendQuietMaxWait;
+        var deadline = DateTimeOffset.UtcNow + sendQuietMaxWait;
         while (DateTimeOffset.UtcNow - new DateTimeOffset(Interlocked.Read(ref lastOutputTicks), TimeSpan.Zero) < SendQuietWindow
             && DateTimeOffset.UtcNow < deadline)
         {
             await Task.Delay(50, ct);
+        }
+
+        if (DateTimeOffset.UtcNow - new DateTimeOffset(Interlocked.Read(ref lastOutputTicks), TimeSpan.Zero) < SendQuietWindow)
+        {
+            logger.LogWarning("TUI output never went quiet within {Seconds}s; sending anyway.", sendQuietMaxWait.TotalSeconds);
         }
 
         var result = await terminal.SendCommandAsync(command, provider, ct);
