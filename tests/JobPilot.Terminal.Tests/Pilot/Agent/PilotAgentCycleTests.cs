@@ -21,6 +21,7 @@ public sealed class PilotAgentCycleTests : IDisposable
     private readonly List<FakePtyConnection> spawned = [];
     private readonly TerminalSession terminal;
     private readonly PairingStore store;
+    private readonly TestLogger<PilotAgent> pilotLogs = new();
     private readonly PilotAgent pilot;
 
     public PilotAgentCycleTests()
@@ -41,8 +42,9 @@ public sealed class PilotAgentCycleTests : IDisposable
             Tokens(),
             new UsageMeter(),
             new StepRecorder(api),
-            NullLogger<PilotAgent>.Instance,
-            inputReadyTimeout: TimeSpan.FromMilliseconds(400));
+            pilotLogs,
+            inputReadyTimeout: TimeSpan.FromMilliseconds(400),
+            sendQuietMaxWait: TimeSpan.FromMilliseconds(300));
     }
 
     // A 404 keeps the resolve on its cache fallback; the env token is not what these tests exercise.
@@ -74,6 +76,50 @@ public sealed class PilotAgentCycleTests : IDisposable
 
     private static string Written(FakePtyConnection connection) =>
         string.Concat(connection.Writes.Select(Encoding.UTF8.GetString));
+
+    [Fact]
+    public async Task SteeringOverlappingSteers_AreSerializedEndToEnd()
+    {
+        // Two sends in flight at once must not interleave: bytes landing between another send's
+        // command and its Enter concatenate in the composer and submit as one corrupted line.
+        var pairing = NewPairing() with { Provider = Provider.Devin };
+        store.Save(pairing);
+        pilot.Start(pairing);
+        var conn = Live;
+
+        await pilot.SendCycleAsync(pairing.Provider, "run-1", TestContext.Current.CancellationToken);
+        conn.Writes.Clear();
+
+        var first = pilot.SteerRunAsync("run-1", "FIRSTSTEER", TestContext.Current.CancellationToken);
+        await TestWait.Until(() => Written(conn).Contains("FIRSTSTEER"));
+        var second = pilot.SteerRunAsync("run-1", "SECONDSTEER", TestContext.Current.CancellationToken);
+        await Task.WhenAll(first, second);
+
+        var order = conn.Writes.Select(w => Encoding.UTF8.GetString(w) == "\r" ? "ENTER" : Encoding.UTF8.GetString(w));
+        Assert.Equal(["FIRSTSTEER", "ENTER", "SECONDSTEER", "ENTER"], order);
+    }
+
+    [Fact]
+    public async Task SendCycle_WarnsAndSendsAnyway_WhenTheTuiNeverGoesQuiet()
+    {
+        // Input written while the TUI draws can reach canonical stdin, so sends hold for a quiet
+        // window; the hold gives up at the deadline and that must be logged, or a stall is invisible.
+        var pairing = NewPairing() with { Provider = Provider.Devin };
+        store.Save(pairing);
+        pilot.Start(pairing);
+        var conn = Live;
+
+        var cycle = pilot.SendCycleAsync(pairing.Provider, "run-quiet", TestContext.Current.CancellationToken);
+        for (var i = 0; i < 20; i++)
+        {
+            conn.PushOutput("redrawing"u8.ToArray());
+            await Task.Delay(40, TestContext.Current.CancellationToken);
+        }
+
+        await cycle;
+        Assert.Contains("/clear", Written(conn));
+        Assert.Contains(pilotLogs.WarningMessages, message => message.Contains("never went quiet"));
+    }
 
     [Fact]
     public async Task SendCycle_WaitsForTheDevinIdleMarker_AfterClear()

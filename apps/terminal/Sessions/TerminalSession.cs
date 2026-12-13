@@ -24,9 +24,6 @@ public sealed class TerminalSession : IDisposable
 {
     private static readonly byte[] EnterKey = "\r"u8.ToArray();
 
-    // Sending Enter separately keeps provider TUIs from treating it as pasted text.
-    private static readonly TimeSpan SubmitKeyDelay = TimeSpan.FromMilliseconds(75);
-
     private static readonly TimeSpan InputModePoll = TimeSpan.FromMilliseconds(100);
     private static readonly TimeSpan DefaultInputModeTimeout = TimeSpan.FromSeconds(30);
 
@@ -165,6 +162,7 @@ public sealed class TerminalSession : IDisposable
 
         PtyProcess process;
         int submitKeyPresses;
+        TimeSpan submitKeyDelay;
         lock (sync)
         {
             if (current is null)
@@ -180,6 +178,7 @@ public sealed class TerminalSession : IDisposable
 
             process = current;
             submitKeyPresses = activeProvider.SubmitKeyPresses(command);
+            submitKeyDelay = activeProvider.SubmitKeyDelay;
         }
 
         await WaitForRawInputAsync(process, ct);
@@ -197,7 +196,7 @@ public sealed class TerminalSession : IDisposable
 
         for (var press = 0; press < submitKeyPresses; press++)
         {
-            await Task.Delay(SubmitKeyDelay, ct);
+            await Task.Delay(submitKeyDelay, ct);
             await WaitForRawInputAsync(process, ct);
             lock (sync)
             {

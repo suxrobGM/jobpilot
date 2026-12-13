@@ -18,10 +18,14 @@ internal sealed class DevinProvider : Provider
     public override string[] BuildArgs(string pluginDir, ILogger logger, bool unattended = false) =>
         ["--permission-mode", unattended ? "bypass" : "smart", "--respect-workspace-trust", "false"];
 
+    // Plain text followed closely by Enter reads as a paste and devin drops the submit (75ms swallowed,
+    // 250ms landed in probes); slash commands escape the heuristic, steering and directives do not.
+    public override TimeSpan SubmitKeyDelay => TimeSpan.FromMilliseconds(300);
+
     // Devin loads skills unprefixed from .agents/skills, and a single Enter submits typed commands.
     public override string SkillCommand(string skill) => $"/{skill}";
 
-    // Oldest build still on disk to the build the provider was last exercised on; see SPEC R7.
+    // Oldest build still on disk to the build the provider was last exercised on; see SPEC R10.
     public override ProviderVersionRange SupportedVersions => new("3000.11.92", "3000.17.16");
 
     // The banner is "devin <version> (<hash>)"; the trailing space keeps a devin-prefixed notice out.

@@ -76,6 +76,15 @@ public class ProviderTests
     }
 
     [Theory]
+    [InlineData("claude", 75)]
+    [InlineData("codex", 75)]
+    [InlineData("devin", 300)]
+    public void SubmitKeyDelay_IsDeclaredPerProvider(string id, int milliseconds)
+    {
+        Assert.Equal(TimeSpan.FromMilliseconds(milliseconds), Provider.Parse(id).SubmitKeyDelay);
+    }
+
+    [Theory]
     [InlineData("claude", "/jobpilot:pilot", 1)]
     [InlineData("codex", "$pilot", 2)]
     [InlineData("codex", "Checking in", 1)]

@@ -34,11 +34,14 @@ public sealed class PilotAgent : IPilotAgent, IDisposable
     // the PTY thread and the event listener both write, and a directive re-queues outcomes.
     private readonly Channel<string?> signals = Channel.CreateUnbounded<string?>(new UnboundedChannelOptions { SingleReader = true });
 
+    private readonly SemaphoreSlim sendLock = new(1, 1);
+
     // One reference, so a reader never sees a run id paired with another run's provider.
     private volatile HandedRun? run;
     private long inputReadyCount;
     private byte[]? markerTail;
     private readonly TimeSpan inputReadyTimeout;
+    private readonly TimeSpan sendQuietMaxWait;
 
     public PilotAgent(
         TerminalSession terminal,
@@ -48,7 +51,8 @@ public sealed class PilotAgent : IPilotAgent, IDisposable
         UsageMeter usage,
         StepRecorder steps,
         ILogger<PilotAgent> logger,
-        TimeSpan? inputReadyTimeout = null)
+        TimeSpan? inputReadyTimeout = null,
+        TimeSpan? sendQuietMaxWait = null)
     {
         this.terminal = terminal;
         this.store = store;
@@ -58,6 +62,7 @@ public sealed class PilotAgent : IPilotAgent, IDisposable
         this.steps = steps;
         this.logger = logger;
         this.inputReadyTimeout = inputReadyTimeout ?? TimeSpan.FromSeconds(30);
+        this.sendQuietMaxWait = sendQuietMaxWait ?? SendQuietMaxWait;
         terminal.Output += OnOutput;
     }
 
@@ -218,11 +223,31 @@ public sealed class PilotAgent : IPilotAgent, IDisposable
 
     private async Task SendAsync(string command, Provider provider, CancellationToken ct)
     {
-        var deadline = DateTimeOffset.UtcNow + SendQuietMaxWait;
+        // Sends race across the cycle runner and the event pump; the submit delay sits outside the
+        // session lock, so without this a second send's bytes land before the first send's Enter.
+        await sendLock.WaitAsync(ct);
+        try
+        {
+            await SendLockedAsync(command, provider, ct);
+        }
+        finally
+        {
+            sendLock.Release();
+        }
+    }
+
+    private async Task SendLockedAsync(string command, Provider provider, CancellationToken ct)
+    {
+        var deadline = DateTimeOffset.UtcNow + sendQuietMaxWait;
         while (DateTimeOffset.UtcNow - new DateTimeOffset(Interlocked.Read(ref lastOutputTicks), TimeSpan.Zero) < SendQuietWindow
             && DateTimeOffset.UtcNow < deadline)
         {
             await Task.Delay(50, ct);
+        }
+
+        if (DateTimeOffset.UtcNow - new DateTimeOffset(Interlocked.Read(ref lastOutputTicks), TimeSpan.Zero) < SendQuietWindow)
+        {
+            logger.LogWarning("TUI output never went quiet within {Seconds}s; sending anyway.", sendQuietMaxWait.TotalSeconds);
         }
 
         var result = await terminal.SendCommandAsync(command, provider, ct);
