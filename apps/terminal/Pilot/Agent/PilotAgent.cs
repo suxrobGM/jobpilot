@@ -33,8 +33,9 @@ public sealed class PilotAgent : IPilotAgent, IDisposable
     // the PTY thread and the event listener both write, and a directive re-queues outcomes.
     private readonly Channel<string?> signals = Channel.CreateUnbounded<string?>(new UnboundedChannelOptions { SingleReader = true });
 
-    // One reference, so a reader never sees a run id paired with another run's provider.
     private readonly SemaphoreSlim sendLock = new(1, 1);
+
+    // One reference, so a reader never sees a run id paired with another run's provider.
     private volatile HandedRun? run;
     private long inputReadyCount;
     private byte[]? markerTail;
