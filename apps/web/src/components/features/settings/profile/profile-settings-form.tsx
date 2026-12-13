@@ -15,6 +15,7 @@ import { useToast } from "@/providers/toast-provider";
 import { SettingsCard } from "../settings-card";
 import { AddressSection } from "./address-section";
 import { AgentNotesSection } from "./agent-notes-section";
+import { BrowserExtensionSection } from "./browser-extension-section";
 import { EeoSection } from "./eeo-section";
 import { PersonalSection } from "./personal-section";
 import { toProfileFormValues } from "./profile-form-values";
@@ -126,6 +127,9 @@ function SettingsForm(props: SettingsFormProps): ReactElement {
           </SettingsCard>
           <SettingsCard>
             <AgentNotesSection form={form} />
+          </SettingsCard>
+          <SettingsCard>
+            <BrowserExtensionSection form={form} />
           </SettingsCard>
         </Stack>
       )}

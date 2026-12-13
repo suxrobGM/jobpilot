@@ -6,7 +6,13 @@ using Microsoft.AspNetCore.Http.HttpResults;
 
 namespace JobPilot.Terminal.Pilot;
 
-public sealed record PairingRequest(string? Provider, string? ApiToken, string? ApiUrl, string? WebUrl, string? UserId);
+public sealed record PairingRequest(
+    string? Provider,
+    string? ApiToken,
+    string? ApiUrl,
+    string? WebUrl,
+    string? UserId,
+    string? BrowserExtensionToken);
 
 /// <summary>The pilot part of /healthz.</summary>
 public sealed record PilotStatus
@@ -39,12 +45,14 @@ public static class PilotEndpoints
                 return (IResult)Problems.BadRequest(problem);
             }
 
-            store.Save(new PilotPairing
-            {
-                Provider = provider,
-                Api = api,
-                UserId = request.UserId,
-            });
+            store.Save(
+                new PilotPairing
+                {
+                    Provider = provider,
+                    Api = api,
+                    UserId = request.UserId,
+                },
+                request.BrowserExtensionToken);
             return (IResult)TypedResults.Ok(await status.GetAsync(ct));
         });
 

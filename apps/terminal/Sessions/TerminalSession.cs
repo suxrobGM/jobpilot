@@ -75,10 +75,19 @@ public sealed class TerminalSession : IDisposable
     /// <summary>The running or last started provider.</summary>
     public Provider ActiveProvider => activeProvider;
 
+    /// <summary>True when Start would spawn — the inverse of its no-op condition, checked under the same lock.</summary>
+    public bool WouldStart(Provider provider, bool unattended = false)
+    {
+        lock (sync)
+        {
+            return current is null || provider != activeProvider || (unattended && !activeUnattended);
+        }
+    }
+
     /// <summary>Starts a provider unless it is already running, replacing any other one.</summary>
     /// <returns>True when a new process spawned (fresh start or respawn), false on a no-op.</returns>
     /// <exception cref="PtyStartException">The process could not be spawned.</exception>
-    public bool Start(Provider provider, int cols, int rows, ApiConnection api, bool unattended = false)
+    public bool Start(Provider provider, int cols, int rows, ApiConnection api, bool unattended = false, string? extensionToken = null)
     {
         lock (sync)
         {
@@ -91,7 +100,7 @@ public sealed class TerminalSession : IDisposable
             }
 
             // Before the outgoing session stops, so a failed preparation leaves it alive.
-            provider.PrepareWorkspace(paths);
+            provider.PrepareWorkspace(paths, logger);
 
             if (current is not null)
             {
@@ -124,7 +133,7 @@ public sealed class TerminalSession : IDisposable
                 Cols = cols,
                 Rows = rows,
                 ForceWinPty = false,
-                Environment = SessionEnvironment.Build(paths, api),
+                Environment = SessionEnvironment.Build(paths, api, extensionToken),
             };
 
             Starting?.Invoke();

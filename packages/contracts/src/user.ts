@@ -115,6 +115,9 @@ export const userUpdateSchema = z.object({
   // Standing guidance for the agent. Optional on purpose: the onboarding wizard
   // full-replaces from USER_DEFAULT_VALUES, and a required key or "" default would wipe it.
   agentNotes: z.string().trim().max(2000).optional(),
+
+  // Playwright Extension token for the browser profile. Optional for the same wipe reason; "" unsets.
+  browserExtensionToken: z.string().trim().max(512).optional(),
 });
 
 /** The fit scorer's threshold when the caller passes none. */

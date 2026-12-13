@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using System.Text.Json.Serialization.Metadata;
 using System.Text.RegularExpressions;
 using JobPilot.Terminal.Hosting;
@@ -12,7 +13,18 @@ public sealed record CodexSettingsFile(string[]? ConfigOverrides);
 public sealed record PluginMcpFile(Dictionary<string, PluginMcpServer>? McpServers);
 
 /// <summary>A STDIO server when it has a command, a remote HTTP server when it has a URL.</summary>
-public sealed record PluginMcpServer(string? Command, string[]? Args, string? Url);
+public sealed class PluginMcpServer
+{
+    public string? Command { get; init; }
+    public string[]? Args { get; init; }
+    public string? Url { get; init; }
+    public string? Type { get; init; }
+    public string[]? EnvVarsForward { get; init; }
+
+    /// <summary>Anything past the known fields; translators must not drop fields silently.</summary>
+    [JsonExtensionData]
+    public Dictionary<string, JsonElement>? Extra { get; set; }
+}
 
 /// <summary>Codex has no --settings flag, so the shipped config and MCP servers arrive as repeated -c overrides.</summary>
 internal static partial class CodexConfig
@@ -53,6 +65,14 @@ internal static partial class CodexConfig
             return [];
         }
 
+        if (server.Extra is { Count: > 0 } extra)
+        {
+            logger.LogWarning(
+                "Plugin MCP server {Server} has unknown fields {Fields} that Codex will not load.",
+                name,
+                string.Join(",", extra.Keys));
+        }
+
         if (!string.IsNullOrWhiteSpace(server.Url))
         {
             return [$"mcp_servers.{name}.url={Toml.String(server.Url)}"];
@@ -82,6 +102,13 @@ internal static partial class CodexConfig
         if (args.Length > 0)
         {
             overrides.Add($"mcp_servers.{name}.args=[{string.Join(',', args.Select(Toml.String))}]");
+        }
+
+        // Codex whitelists stdio MCP env; forwarding names (never values) reaches the server
+        // without leaking secrets into the spawn-args log.
+        if (server.EnvVarsForward is { Length: > 0 } envVars)
+        {
+            overrides.Add($"mcp_servers.{name}.env_vars=[{string.Join(',', envVars.Select(Toml.String))}]");
         }
 
         overrides.Add($"mcp_servers.{name}.startup_timeout_sec={McpStartupTimeoutSeconds}");

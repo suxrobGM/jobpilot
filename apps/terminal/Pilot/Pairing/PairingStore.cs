@@ -36,12 +36,39 @@ public sealed class PairingStore
         }
     }
 
-    public void Save(PilotPairing pairing)
+    /// <param name="browserExtensionToken">The request body's value: a token stores it, "" clears it, and
+    /// null keeps the stored value only when the pairing stays on the same account.</param>
+    public void Save(PilotPairing pairing, string? browserExtensionToken = null)
     {
         lock (sync)
         {
-            Persist(pairing);
-            current = pairing;
+            var merged = pairing with
+            {
+                BrowserExtensionToken = browserExtensionToken
+                    ?? (pairing.UserId is not null && pairing.UserId == current?.UserId
+                        ? current.BrowserExtensionToken
+                        : ""),
+            };
+            Persist(merged);
+            current = merged;
+        }
+
+        Changed?.Invoke();
+    }
+
+    /// <summary>Refreshes the cached extension token from a spawn-time fetch; never creates a pairing.</summary>
+    public void TryUpdateExtensionToken(string? expectedUserId, string token)
+    {
+        lock (sync)
+        {
+            if (current is null || current.UserId != expectedUserId || current.BrowserExtensionToken == token)
+            {
+                return;
+            }
+
+            var updated = current with { BrowserExtensionToken = token };
+            Persist(updated);
+            current = updated;
         }
 
         Changed?.Invoke();
@@ -67,6 +94,7 @@ public sealed class PairingStore
     private void Persist(PilotPairing pairing)
     {
         var (token, isProtected) = TokenProtection.Protect(pairing.Api.Token);
+        var (extensionToken, _) = TokenProtection.Protect(pairing.BrowserExtensionToken);
         var file = new PairingFile
         {
             Provider = pairing.Provider.Id,
@@ -74,6 +102,7 @@ public sealed class PairingStore
             WebUrl = pairing.Api.WebUrl,
             UserId = pairing.UserId,
             Token = token,
+            BrowserExtensionToken = extensionToken,
             Protected = isProtected,
         };
 
@@ -134,11 +163,20 @@ public sealed class PairingStore
                 return null;
             }
 
+            var extensionToken = TokenProtection.Unprotect(file.BrowserExtensionToken, file.Protected);
+            if (extensionToken is null)
+            {
+                // Only the API token gates pairing: a lost extension token just means a re-fetch.
+                logger.LogWarning("The browser extension token could not be decrypted; it will be re-fetched.");
+                extensionToken = "";
+            }
+
             return new PilotPairing
             {
                 Provider = Provider.Parse(file.Provider),
                 Api = new ApiConnection(file.ApiUrl, file.WebUrl, token),
                 UserId = file.UserId,
+                BrowserExtensionToken = extensionToken,
             };
         }
         catch (Exception ex) when (ex is JsonException or IOException or FormatException or ArgumentException)

@@ -24,6 +24,7 @@ public sealed class PilotAgent : IPilotAgent, IDisposable
     private readonly TerminalSession terminal;
     private readonly PairingStore store;
     private readonly IPilotApi api;
+    private readonly ExtensionTokenResolver extensionTokens;
     private readonly UsageMeter usage;
     private readonly StepRecorder steps;
     private readonly ILogger<PilotAgent> logger;
@@ -43,6 +44,7 @@ public sealed class PilotAgent : IPilotAgent, IDisposable
         TerminalSession terminal,
         PairingStore store,
         IPilotApi api,
+        ExtensionTokenResolver extensionTokens,
         UsageMeter usage,
         StepRecorder steps,
         ILogger<PilotAgent> logger,
@@ -51,6 +53,7 @@ public sealed class PilotAgent : IPilotAgent, IDisposable
         this.terminal = terminal;
         this.store = store;
         this.api = api;
+        this.extensionTokens = extensionTokens;
         this.usage = usage;
         this.steps = steps;
         this.logger = logger;
@@ -92,8 +95,14 @@ public sealed class PilotAgent : IPilotAgent, IDisposable
         await SendAsync(line, handed.Provider, ct);
     }
 
-    public bool Start(PilotPairing pairing) =>
-        terminal.Start(pairing.Provider, Cols, Rows, pairing.Api, unattended: true);
+    public async Task<bool> StartAsync(PilotPairing pairing, CancellationToken ct)
+    {
+        // The fetch only happens when a spawn will consume it; a live session keeps its spawn-time env.
+        var extensionToken = terminal.WouldStart(pairing.Provider, unattended: true)
+            ? await extensionTokens.ResolveAsync(pairing.Api, bodyToken: null, ct)
+            : null;
+        return terminal.Start(pairing.Provider, Cols, Rows, pairing.Api, unattended: true, extensionToken);
+    }
 
     public async Task SendCycleAsync(Provider provider, string runId, CancellationToken ct)
     {

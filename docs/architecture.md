@@ -9,7 +9,8 @@ knowledge needed. For technical details, see [development.md](development.md).
   pipeline of jobs and applications, recruiter emails, and networking
   contacts.
 - **The agent** runs on your computer. It's Claude Code or Codex, on your own
-  subscription, with JobPilot's skills. It opens a browser on your machine and
+  subscription, with JobPilot's skills. It works inside your Chrome or Edge
+  browser, in a background tab group you can open to watch or step in, and
   does the work: searching boards, tailoring resumes, filling in applications,
   writing to recruiters.
 

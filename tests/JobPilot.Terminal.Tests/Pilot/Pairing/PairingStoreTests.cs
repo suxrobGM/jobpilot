@@ -120,4 +120,93 @@ public sealed class PairingStoreTests : IDisposable
         Assert.Equal("user-2", NewStore().Current!.UserId);
         Assert.Empty(Directory.EnumerateFiles(temp.Root, ".pilot.json.*.tmp"));
     }
+
+    [Fact]
+    public void Save_RoundTripsTheExtensionToken()
+    {
+        NewStore().Save(SavedPairing(), browserExtensionToken: "ext-1");
+
+        Assert.Equal("ext-1", NewStore().Current!.BrowserExtensionToken);
+    }
+
+    [Fact]
+    public void Save_AbsentExtensionToken_KeepsTheStoredValueForTheSameAccountOnly()
+    {
+        var store = NewStore();
+        store.Save(SavedPairing(), browserExtensionToken: "ext-1");
+
+        store.Save(SavedPairing());
+        Assert.Equal("ext-1", store.Current!.BrowserExtensionToken);
+
+        store.Save(SavedPairing("user-2"));
+        Assert.Equal("", store.Current!.BrowserExtensionToken);
+        Assert.Equal("", NewStore().Current!.BrowserExtensionToken);
+    }
+
+    [Fact]
+    public void Save_EmptyExtensionToken_ClearsTheStoredValue()
+    {
+        var store = NewStore();
+        store.Save(SavedPairing(), browserExtensionToken: "ext-1");
+
+        store.Save(SavedPairing(), browserExtensionToken: "");
+
+        Assert.Equal("", store.Current!.BrowserExtensionToken);
+        Assert.Equal("", NewStore().Current!.BrowserExtensionToken);
+    }
+
+    [Fact]
+    public void TryUpdateExtensionToken_PersistsAndNotifies_OnlyOnARealChange()
+    {
+        var store = NewStore();
+        var changes = 0;
+        store.Changed += () => changes++;
+        store.Save(SavedPairing(), browserExtensionToken: "ext-1");
+
+        store.TryUpdateExtensionToken("user-1", "ext-2");
+
+        Assert.Equal("ext-2", NewStore().Current!.BrowserExtensionToken);
+        Assert.Equal(2, changes);
+    }
+
+    [Fact]
+    public void TryUpdateExtensionToken_IsANoOp_WhenUnpairedForAnotherAccountOrUnchanged()
+    {
+        var store = NewStore();
+        var changes = 0;
+        store.Changed += () => changes++;
+
+        store.TryUpdateExtensionToken("user-1", "ext-1");
+        Assert.Null(store.Current);
+
+        store.Save(SavedPairing(), browserExtensionToken: "ext-1");
+        var before = changes;
+
+        store.TryUpdateExtensionToken("user-2", "ext-2");
+        store.TryUpdateExtensionToken("user-1", "ext-1");
+
+        Assert.Equal("ext-1", store.Current!.BrowserExtensionToken);
+        Assert.Equal(before, changes);
+        Assert.Equal("ext-1", NewStore().Current!.BrowserExtensionToken);
+    }
+
+    [Fact]
+    public void Load_UnreadableExtensionToken_KeepsThePairing()
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        var store = NewStore();
+        store.Save(SavedPairing(), browserExtensionToken: "ext-1");
+
+        var json = File.ReadAllText(PilotJson);
+        File.WriteAllText(PilotJson, json.Replace("\"browserExtensionToken\":\"", "\"browserExtensionToken\":\"!bad-blob"));
+
+        var loaded = NewStore().Current;
+
+        Assert.NotNull(loaded);
+        Assert.Equal("", loaded!.BrowserExtensionToken);
+    }
 }

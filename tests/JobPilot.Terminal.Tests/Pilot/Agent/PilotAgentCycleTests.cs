@@ -1,6 +1,8 @@
+using System.Net;
 using System.Text;
 using JobPilot.Terminal.Install;
 using JobPilot.Terminal.Pilot.Agent;
+using JobPilot.Terminal.Pilot.Api;
 using JobPilot.Terminal.Pilot.Pairing;
 using JobPilot.Terminal.Pilot.Telemetry;
 using JobPilot.Terminal.Providers;
@@ -36,10 +38,21 @@ public sealed class PilotAgentCycleTests : IDisposable
             terminal,
             store,
             api,
+            Tokens(),
             new UsageMeter(),
             new StepRecorder(api),
             NullLogger<PilotAgent>.Instance,
             inputReadyTimeout: TimeSpan.FromMilliseconds(400));
+    }
+
+    // A 404 keeps the resolve on its cache fallback; the env token is not what these tests exercise.
+    private ExtensionTokenResolver Tokens() =>
+        new(new HttpClient(new StubHandler()), store, new FakeHostSelfUpdate(), NullLogger<ExtensionTokenResolver>.Instance);
+
+    private sealed class StubHandler : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
+            Task.FromResult(new HttpResponseMessage(HttpStatusCode.NotFound));
     }
 
     public void Dispose()
@@ -67,7 +80,7 @@ public sealed class PilotAgentCycleTests : IDisposable
     {
         var pairing = NewPairing() with { Provider = Provider.Devin };
         store.Save(pairing);
-        pilot.Start(pairing);
+        await pilot.StartAsync(pairing, TestContext.Current.CancellationToken);
         var conn = Live;
 
         var cycle = pilot.SendCycleAsync(pairing.Provider, "run-1", TestContext.Current.CancellationToken);
@@ -90,7 +103,7 @@ public sealed class PilotAgentCycleTests : IDisposable
     {
         var pairing = NewPairing() with { Provider = Provider.Devin };
         store.Save(pairing);
-        pilot.Start(pairing);
+        await pilot.StartAsync(pairing, TestContext.Current.CancellationToken);
         var conn = Live;
 
         await pilot.SendCycleAsync(pairing.Provider, "run-2", TestContext.Current.CancellationToken);
@@ -105,7 +118,7 @@ public sealed class PilotAgentCycleTests : IDisposable
     {
         var pairing = NewPairing() with { Provider = Provider.Claude };
         store.Save(pairing);
-        pilot.Start(pairing);
+        await pilot.StartAsync(pairing, TestContext.Current.CancellationToken);
         var conn = Live;
 
         await pilot.SendCycleAsync(pairing.Provider, "run-3", TestContext.Current.CancellationToken);
