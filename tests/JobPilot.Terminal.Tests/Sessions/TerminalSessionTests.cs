@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using JobPilot.Terminal.Install;
 using JobPilot.Terminal.Providers;
 using JobPilot.Terminal.Sessions;
@@ -187,6 +188,24 @@ public sealed class TerminalSessionTests : IDisposable
         var exit = Assert.Single(exits);
         Assert.True(exit.Requested);
         Assert.Null(TerminalRelay.ExitBanner(exit));
+    }
+
+    [Fact]
+    public async Task SendCommand_WaitsTheProviderDeclaredDelay_BeforePressingEnter()
+    {
+        // Devin drops an Enter that lands close behind plain text as a paste; the pause must come
+        // from the provider (300ms), or steering and directives never leave the composer.
+        Start(Provider.Devin);
+
+        var elapsed = Stopwatch.StartNew();
+        var result = await session.SendCommandAsync("steer the run", ct: TestContext.Current.CancellationToken);
+        elapsed.Stop();
+
+        Assert.Equal(SendResult.Sent, result);
+        Assert.Equal(["steer the run"u8.ToArray(), Enter], Live.Writes);
+        Assert.True(
+            elapsed.Elapsed >= TimeSpan.FromMilliseconds(250),
+            $"enter followed the text after only {elapsed.ElapsedMilliseconds}ms");
     }
 
     [Fact]

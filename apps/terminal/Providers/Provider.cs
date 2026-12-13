@@ -66,5 +66,8 @@ public abstract class Provider
     /// <summary>stdout prefix that marks the version banner; null parses a bare version line only.</summary>
     public virtual string? VersionLinePrefix => null;
 
+    /// <summary>Pause between the command text and each Enter; too short and the TUI reads the pair as one paste.</summary>
+    public virtual TimeSpan SubmitKeyDelay => TimeSpan.FromMilliseconds(75);
+
     public virtual int SubmitKeyPresses(string command) => 1;
 }
