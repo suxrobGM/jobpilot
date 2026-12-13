@@ -34,6 +34,7 @@ public sealed class PilotAgent : IPilotAgent, IDisposable
     private readonly Channel<string?> signals = Channel.CreateUnbounded<string?>(new UnboundedChannelOptions { SingleReader = true });
 
     // One reference, so a reader never sees a run id paired with another run's provider.
+    private readonly SemaphoreSlim sendLock = new(1, 1);
     private volatile HandedRun? run;
     private long inputReadyCount;
     private byte[]? markerTail;
@@ -211,6 +212,21 @@ public sealed class PilotAgent : IPilotAgent, IDisposable
     private static readonly TimeSpan SendQuietMaxWait = TimeSpan.FromSeconds(30);
 
     private async Task SendAsync(string command, Provider provider, CancellationToken ct)
+    {
+        // Sends race across the cycle runner and the event pump; the submit delay sits outside the
+        // session lock, so without this a second send's bytes land before the first send's Enter.
+        await sendLock.WaitAsync(ct);
+        try
+        {
+            await SendLockedAsync(command, provider, ct);
+        }
+        finally
+        {
+            sendLock.Release();
+        }
+    }
+
+    private async Task SendLockedAsync(string command, Provider provider, CancellationToken ct)
     {
         var deadline = DateTimeOffset.UtcNow + sendQuietMaxWait;
         while (DateTimeOffset.UtcNow - new DateTimeOffset(Interlocked.Read(ref lastOutputTicks), TimeSpan.Zero) < SendQuietWindow

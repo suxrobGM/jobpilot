@@ -65,6 +65,28 @@ public sealed class PilotAgentCycleTests : IDisposable
         string.Concat(connection.Writes.Select(Encoding.UTF8.GetString));
 
     [Fact]
+    public async Task SteeringOverlappingSteers_AreSerializedEndToEnd()
+    {
+        // Two sends in flight at once must not interleave: bytes landing between another send's
+        // command and its Enter concatenate in the composer and submit as one corrupted line.
+        var pairing = NewPairing() with { Provider = Provider.Devin };
+        store.Save(pairing);
+        pilot.Start(pairing);
+        var conn = Live;
+
+        await pilot.SendCycleAsync(pairing.Provider, "run-1", TestContext.Current.CancellationToken);
+        conn.Writes.Clear();
+
+        var first = pilot.SteerRunAsync("run-1", "FIRSTSTEER", TestContext.Current.CancellationToken);
+        await TestWait.Until(() => Written(conn).Contains("FIRSTSTEER"));
+        var second = pilot.SteerRunAsync("run-1", "SECONDSTEER", TestContext.Current.CancellationToken);
+        await Task.WhenAll(first, second);
+
+        var order = conn.Writes.Select(w => Encoding.UTF8.GetString(w) == "\r" ? "ENTER" : Encoding.UTF8.GetString(w));
+        Assert.Equal(["FIRSTSTEER", "ENTER", "SECONDSTEER", "ENTER"], order);
+    }
+
+    [Fact]
     public async Task SendCycle_WarnsAndSendsAnyway_WhenTheTuiNeverGoesQuiet()
     {
         // Input written while the TUI draws can reach canonical stdin, so sends hold for a quiet
