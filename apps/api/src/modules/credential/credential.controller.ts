@@ -9,6 +9,8 @@ import {
   credentialRecordSchema,
   domainResolveQuery,
   resolvedCredentialSchema,
+  resolvedServiceCredentialSchema,
+  serviceProviderParam,
 } from "./credential.schema";
 import { CredentialService } from "./credential.service";
 
@@ -45,6 +47,19 @@ export const credentialController = new Elysia({
         "Resolves the effective login for a board domain: the board's own credential, else the default. Returns the email/password with the credential id (the target for a password update) and the `kind` that matched, or null when no complete pair is found.",
     },
   })
+  .get(
+    "/service/:provider",
+    ({ user, params }) => svc.resolveServiceCredential(user.id, params.provider),
+    {
+      params: serviceProviderParam,
+      response: resolvedServiceCredentialSchema,
+      detail: {
+        summary: "Resolve service credential",
+        description:
+          "Returns the decrypted API key for one service provider owned by the user, or null when none is stored. An unknown provider returns 422. The decrypted value is never logged or cached beyond the request.",
+      },
+    },
+  )
   .patch("/:id", ({ user, params, body }) => svc.update(user.id, params.id, body), {
     params: idParam,
     body: credentialPatchSchema,

@@ -187,6 +187,29 @@ export class CredentialService {
     return null;
   }
 
+  /**
+   * The decrypted key for one service provider, owner-scoped. The agent reads integration tokens
+   * through this — the value never appears in list payloads or logs.
+   */
+  async resolveServiceCredential(
+    userId: string,
+    provider: ServiceProvider,
+  ): Promise<{ provider: ServiceProvider; apiKey: string } | null> {
+    const row = await this.prisma.credential.findFirst({
+      where: { userId, kind: "service", provider, apiKey: { not: null } },
+      select: { apiKey: true },
+    });
+    if (!row?.apiKey) {
+      return null;
+    }
+    const apiKey = await this.crypto.decryptFor(
+      userId,
+      SECRET_CONTEXTS.credentialApiKey,
+      row.apiKey,
+    );
+    return { provider, apiKey };
+  }
+
   private encryptPassword(userId: string, password: string): Promise<string> {
     return this.crypto.encryptFor(userId, SECRET_CONTEXTS.credentialPassword, password);
   }

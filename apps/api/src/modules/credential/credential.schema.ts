@@ -1,4 +1,7 @@
 import { CREDENTIAL_KINDS, SERVICE_PROVIDERS } from "@jobpilot/contracts/credential";
+
+export const serviceProviderParam = z.object({ provider: z.enum(SERVICE_PROVIDERS) });
+
 import { boardRefSchema } from "@jobpilot/contracts/job-board";
 import { z } from "zod/v4";
 
@@ -25,4 +28,9 @@ export const resolvedCredentialSchema = z
     password: z.string(),
     kind: z.enum(["board", "default"]),
   })
+  .nullable();
+
+/** The decrypted service key for one provider, owner-scoped — the only path that exposes it. */
+export const resolvedServiceCredentialSchema = z
+  .object({ provider: z.enum(SERVICE_PROVIDERS), apiKey: z.string() })
   .nullable();
