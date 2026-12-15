@@ -9,6 +9,11 @@ Truthfulness is unchanged: reorder and reword what the resume already shows, nev
 never restate the posting. The rewrite below is the same judgment the internal flow applies, in
 markdown form.
 
+File prefix: every temp file below is named `$JOBPILOT_TEMP/$JOB_KEY-...`. `$JOB_KEY` exists only in
+job-apply contexts — in a `resume.tailor` task or interactive session, substitute a run-unique
+prefix of your own (the task or request id, else a fresh uuid) so two overlapping external runs
+never overwrite each other's credential, curlrc or markdown files.
+
 ## 1. Resolve config and token — fresh, every application
 
 Read `GET /api/pilot` again and set `EXTERNAL` to `config.resumeTailoring.externalBackendUrl`
@@ -76,6 +81,9 @@ curl -sS -K "$CURLRC" "$EXTERNAL/api/resume/<id>"
 - `body.show_variant_tag` present (non-null) proves ownership — it is emitted owner-only.
 - Both hold: `jobpilot-api PUT /api/resumes/$BASE_ID --data '{"externalResumeId":"<id>"}'`
   (write the body file first, per the jobpilot-api rules).
+- Either fails: the answer does not name a base you own — do not record anything. Tell the user
+  the id did not verify (deleted, foreign, or itself a variant) and ask the mapping question again
+  with that cause named.
 
 A 404 or 403 fetching the mapped base — or a 400/403/404 creating the variant — can mean a stale
 mapping (the external row was deleted or belongs to someone else), but it can also mean a dead
@@ -133,7 +141,9 @@ Body: `{ "company_name", "role_title", "variant_label": "<Company> - <Job title>
 The visibility pin is load-bearing: unset, the variant inherits the base's visibility, and a
 public or unlisted base would make the tailored content and the job metadata anonymously
 fetchable. The 201 response carries the new id at `body.id` — capture it as `EXTERNAL_VARIANT_ID`.
-A 400 here means the mapped id is itself a variant: treat as a stale mapping (step 2).
+Keep `variant_label` short — the backend 400s oversized metadata, and that validation failure is
+not a stale mapping: shorten the label and retry rather than clearing anything. Only a 400 naming
+the target as a variant means the mapped id is itself a variant: treat as a stale mapping (step 2).
 
 ## 6. Import the tailored markdown into the variant
 
