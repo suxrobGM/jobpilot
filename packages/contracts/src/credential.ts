@@ -7,6 +7,14 @@ export type CredentialKind = (typeof CREDENTIAL_KINDS)[number];
 export const CAPTCHA_PROVIDERS = ["two_captcha", "capsolver"] as const;
 export type CaptchaProvider = (typeof CAPTCHA_PROVIDERS)[number];
 
+/**
+ * Every provider a service credential can hold: captcha services plus self-hosted integrations.
+ * Captcha solving stays restricted to `CAPTCHA_PROVIDERS`; this widened set governs credential
+ * write/resolve/list paths.
+ */
+export const SERVICE_PROVIDERS = [...CAPTCHA_PROVIDERS, "external-resume-backend"] as const;
+export type ServiceProvider = (typeof SERVICE_PROVIDERS)[number];
+
 const login = { email: z.string().trim().min(1), password: z.string().min(1) };
 
 /**
@@ -18,7 +26,7 @@ export const credentialSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("default"), ...login }),
   z.object({
     kind: z.literal("service"),
-    provider: z.enum(CAPTCHA_PROVIDERS),
+    provider: z.enum(SERVICE_PROVIDERS),
     apiKey: z.string().trim().min(1),
   }),
 ]);

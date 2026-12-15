@@ -58,7 +58,7 @@ export function CredentialsSection(): ReactElement {
       secondary: (c: CredentialDto) => c.email ?? "",
     },
     {
-      title: "Captcha services",
+      title: "Service credentials",
       items: rows.filter((c) => c.kind === "service"),
       icon: <Key fontSize="md" color="action" />,
       secondary: (c: CredentialDto) => (c.hasApiKey ? "API key saved" : "No API key"),
@@ -67,7 +67,7 @@ export function CredentialsSection(): ReactElement {
 
   return (
     <SectionCard
-      title="Default login and captcha"
+      title="Default login and services"
       description="The login the pilot tries on boards without their own, and captcha-service API keys (2Captcha / CapSolver). Secrets are encrypted at rest."
       actions={
         <Button

@@ -1,7 +1,14 @@
 import path from "node:path";
 import { inject, injectable } from "@needle-di/core";
 import type { z } from "zod/v4";
-import { badRequest, findOwned, notFound } from "@/common/errors";
+import {
+  badRequest,
+  conflict,
+  findOwned,
+  isPrismaError,
+  notFound,
+  PRISMA_ERRORS,
+} from "@/common/errors";
 import { renderResumePdf } from "@/common/pdf/render";
 import { ResumeStorage, streamFile } from "@/common/storage/resume.storage";
 import { PrismaClient, type Resume } from "@/generated/prisma/client";
@@ -111,6 +118,7 @@ export class ResumeService {
       sourceMimeType: resume.sourceMimeType,
       sourceSizeBytes: resume.sourceSizeBytes,
       isPrimary: user?.primaryResumeId === resume.id,
+      externalResumeId: resume.externalResumeId,
       // Served here rather than behind its own route: every reader of the contact block needs it.
       profileMismatches: user?.profile ? findProfileMismatches(content?.basics, user.profile) : [],
       createdAt: resume.createdAt,
@@ -119,21 +127,36 @@ export class ResumeService {
   }
 
   async update(userId: string, id: string, body: UpdateResumeInput) {
-    if (body.label === undefined && body.content === undefined) {
-      throw badRequest("label or content required");
+    if (
+      body.label === undefined &&
+      body.content === undefined &&
+      body.externalResumeId === undefined
+    ) {
+      throw badRequest("label, content or externalResumeId required");
     }
     await this.findOwned(userId, id);
 
-    const updated = await this.prisma.resume.update({
-      where: { id },
-      data: {
-        label: body.label,
-        ...(body.content && {
-          content: toStoredContent(body.content),
-          version: { increment: 1 },
-        }),
-      },
-    });
+    let updated: { version: number };
+    try {
+      updated = await this.prisma.resume.update({
+        where: { id },
+        data: {
+          label: body.label,
+          ...(body.content && {
+            content: toStoredContent(body.content),
+            version: { increment: 1 },
+          }),
+          // null unbinds (stale-mapping recovery); undefined leaves the mapping untouched.
+          ...(body.externalResumeId !== undefined && { externalResumeId: body.externalResumeId }),
+        },
+      });
+    } catch (error) {
+      // Two local resumes pointing at one external base is almost certainly a mapping mistake.
+      if (isPrismaError(error, PRISMA_ERRORS.UNIQUE_VIOLATION)) {
+        throw conflict("Another resume is already mapped to that external base");
+      }
+      throw error;
+    }
 
     if (body.content) {
       publishResumeEvent(userId, {

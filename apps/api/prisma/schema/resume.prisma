@@ -12,6 +12,9 @@ model Resume {
   content Json?
   version Int   @default(1)
 
+  // The user's base resume id in their self-hosted external tailoring backend, when mapped.
+  externalResumeId String? @map("external_resume_id") @db.Uuid
+
   variants      ResumeVariant[]
   primaryFor    User?           @relation("PrimaryResume")
   applications  Application[]
@@ -20,6 +23,7 @@ model Resume {
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
 
+  @@unique([userId, externalResumeId])
   @@index([userId])
   @@map("resumes")
 }
@@ -39,6 +43,10 @@ model ResumeVariant {
 
   content     Json
   changeNotes String? @map("change_notes")
+
+  // `internal` = built by the server-side tailoring pipeline; `external` = mirrored from the
+  // user's external backend with externally-rendered PDF bytes stored verbatim.
+  source      String  @default("internal")
 
   // Audit of rewording and restructuring (`VariantRewriteAudit`); null when the variant only reranked.
   rewrites Json?

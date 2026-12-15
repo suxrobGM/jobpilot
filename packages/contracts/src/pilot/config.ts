@@ -7,6 +7,27 @@ import {
 } from "../networking";
 import { pilotJobAlertsSchema } from "./job-alerts";
 
+const RESUME_TAILORING_MODES = ["off", "internal", "external"] as const;
+
+// `z.url()` alone accepts non-http schemes like ftp:; the external backend is strictly http(s).
+const externalBackendUrlSchema = z
+  .url()
+  .refine((u) => u.startsWith("http://") || u.startsWith("https://"), {
+    message: "externalBackendUrl must be an absolute http(s) URL",
+  });
+
+/** Read shape: mode defaults to internal for pre-feature rows. */
+const resumeTailoringConfigSchema = z.object({
+  mode: z.enum(RESUME_TAILORING_MODES).default("internal"),
+  externalBackendUrl: externalBackendUrlSchema.optional(),
+});
+
+/** Write shape: mode is required — a defaulted write would silently revert external to internal. */
+const resumeTailoringWriteSchema = z.object({
+  mode: z.enum(RESUME_TAILORING_MODES),
+  externalBackendUrl: externalBackendUrlSchema.optional(),
+});
+
 /** The feed modes plus "off". LinkedIn drops "auto": nothing auto-sends there. */
 export const PILOT_EMAIL_AUTONOMY = ["off", ...NETWORKING_AUTONOMY] as const;
 export const PILOT_LINKEDIN_AUTONOMY = ["off", "draft", "review"] as const;
@@ -35,6 +56,7 @@ const pilotSettingsSchema = z.object({
   // `prefault`, not `default`: a missing key is parsed as `{}` so every nested field defaults too.
   networking: pilotNetworkingSchema.prefault({}),
   jobAlerts: pilotJobAlertsSchema.prefault({}),
+  resumeTailoring: resumeTailoringConfigSchema.prefault({}),
 });
 
 /** Stored as JSON in `PilotState.config`; `{}` parses to a full config. */
@@ -49,6 +71,7 @@ export const updatePilotSettingsSchema = z
     boards: settings.boards.unwrap(),
     checkIntervalMinutes: settings.checkIntervalMinutes.unwrap(),
     networking: settings.networking.unwrap(),
+    resumeTailoring: resumeTailoringWriteSchema,
   })
   .partial();
 

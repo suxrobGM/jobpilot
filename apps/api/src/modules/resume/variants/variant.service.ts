@@ -2,6 +2,7 @@ import type {
   resumeVariantCreateSchema,
   resumeVariantPatchSchema,
 } from "@jobpilot/contracts/resume";
+import { VARIANT_SOURCES, type VariantSource } from "@jobpilot/contracts/resume";
 import { inject, injectable } from "@needle-di/core";
 import type { z } from "zod/v4";
 import { findOwned, notFound, unprocessable } from "@/common/errors";
@@ -20,6 +21,13 @@ import {
   type TailorVariantBody,
   variantRewriteAuditSchema,
 } from "./variant.schema";
+
+// Text column validated app-side at write; a value outside the set means hand-edited data.
+function asVariantSource(value: string): VariantSource {
+  return (VARIANT_SOURCES as readonly string[]).includes(value)
+    ? (value as VariantSource)
+    : "internal";
+}
 
 type ResumeVariantCreateInput = z.infer<typeof resumeVariantCreateSchema>;
 type ResumeVariantPatch = z.infer<typeof resumeVariantPatchSchema>;
@@ -86,7 +94,7 @@ export class ResumeVariantService {
   async listVariants(userId: string, resumeId: string) {
     await this.resumes.findOwned(userId, resumeId);
 
-    return this.prisma.resumeVariant.findMany({
+    const rows = await this.prisma.resumeVariant.findMany({
       where: { resumeId },
       orderBy: { updatedAt: "desc" },
       select: {
@@ -95,10 +103,12 @@ export class ResumeVariantService {
         label: true,
         jobUrl: true,
         applicationId: true,
+        source: true,
         createdAt: true,
         updatedAt: true,
       },
     });
+    return rows.map((row) => ({ ...row, source: asVariantSource(row.source) }));
   }
 
   async createVariant(userId: string, resumeId: string, body: ResumeVariantCreateInput) {
@@ -152,14 +162,21 @@ export class ResumeVariantService {
       changeNotes: variant.changeNotes,
       rewrites:
         variant.rewrites === null ? null : variantRewriteAuditSchema.parse(variant.rewrites),
+      source: asVariantSource(variant.source),
       createdAt: variant.createdAt,
       updatedAt: variant.updatedAt,
     };
   }
 
   async updateVariant(userId: string, id: string, body: ResumeVariantPatch) {
-    await this.findVariant(userId, id);
+    const variant = await this.findVariant(userId, id);
     await this.assertApplicationOwned(userId, body.applicationId);
+
+    // External variants serve stored PDF bytes verbatim; editing content would silently diverge
+    // the editor view from the bytes that actually land in forms.
+    if (body.content !== undefined && variant.source === "external") {
+      throw unprocessable("Cannot edit content of an externally-mirrored variant");
+    }
 
     await this.prisma.resumeVariant.update({
       where: { id },

@@ -128,12 +128,17 @@ export type ResumeCertification = z.infer<typeof resumeCertificationSchema>;
 export type ResumeCustomSection = z.infer<typeof resumeCustomSectionSchema>;
 export type ResumeCustomEntry = z.infer<typeof resumeCustomEntrySchema>;
 
+export const VARIANT_SOURCES = ["internal", "external"] as const;
+export type VariantSource = (typeof VARIANT_SOURCES)[number];
+
 export const resumeVariantCreateSchema = z.object({
   label: z.string().min(1, "Required"),
   jobUrl: z.string().optional().nullable(),
   applicationId: z.uuid().optional().nullable(),
   content: resumeDataSchema,
   changeNotes: z.string().optional().nullable(),
+  // Immutable post-create: a flip would orphan stored external PDF bytes.
+  source: z.enum(VARIANT_SOURCES).optional(),
 });
 
 export const resumeVariantPatchSchema = z.object({
