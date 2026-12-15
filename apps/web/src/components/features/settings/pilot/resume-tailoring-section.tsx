@@ -96,7 +96,7 @@ interface CompatibilityReport {
 }
 
 /** Per-resume dry-run of what the external format cannot represent — guidance, never a gate. */
-function CompatibilityCheck(): ReactElement {
+function CompatibilityCheck(): ReactElement | null {
   const resumes = useQuery(resumeQueries.list());
   const rows = resumes.data ?? [];
   const reports = useQueries({
@@ -113,7 +113,7 @@ function CompatibilityCheck(): ReactElement {
   });
 
   if (rows.length === 0) {
-    return <></>;
+    return null;
   }
 
   return (

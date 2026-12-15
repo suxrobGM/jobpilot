@@ -35,7 +35,7 @@ type Kind = (typeof KINDS)[number];
 
 const KIND_LABELS: Record<Kind, string> = {
   default: "Default login",
-  service: "Captcha service",
+  service: "Service API key",
 };
 
 /** One flat shape for every kind, so switching kinds keeps the form's fields stable. */
@@ -95,6 +95,7 @@ export function CredentialFormDialog(props: CredentialFormDialogProps): ReactEle
     },
   });
   const kind = useSelector(form.store, (s) => s.values.kind);
+  const provider = useSelector(form.store, (s) => s.values.provider);
 
   // Reset so reopening starts clean instead of showing stale input.
   const handleClose = (): void => {
@@ -139,7 +140,11 @@ export function CredentialFormDialog(props: CredentialFormDialogProps): ReactEle
               <field.TextField
                 label="API key"
                 type="password"
-                helperText="Used by the solve-captcha skill to solve image challenges"
+                helperText={
+                  provider === "external-resume-backend"
+                    ? "Used by the agent to reach your external resume backend"
+                    : "Used by the solve-captcha skill to solve image challenges"
+                }
               />
             )}
           </form.AppField>

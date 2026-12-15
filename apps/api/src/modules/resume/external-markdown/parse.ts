@@ -250,8 +250,13 @@ export function parseExternalMarkdown(markdown: string): ParseResult {
         if (description) {
           bullets.unshift(description);
         }
+        if (!pair.tail) {
+          // company is optional in the consumer grammar but required by ResumeData.
+          errors.push(`work entry '${pair.head}' has no company — the mirror cannot represent it`);
+          continue;
+        }
         data.experience.push({
-          company: pair.tail || "",
+          company: pair.tail,
           title: pair.head,
           start: dated.range?.start ?? "",
           end: dated.range?.end,
@@ -279,8 +284,14 @@ export function parseExternalMarkdown(markdown: string): ParseResult {
         if (description) {
           details.unshift(description);
         }
+        if (!pair.tail) {
+          errors.push(
+            `education entry '${pair.head}' has no school — the mirror cannot represent it`,
+          );
+          continue;
+        }
         data.education.push({
-          school: pair.tail || "",
+          school: pair.tail,
           degree: degree || pair.head,
           start: dated.range?.start,
           end: dated.range?.end,
@@ -300,11 +311,14 @@ export function parseExternalMarkdown(markdown: string): ParseResult {
           if (bullet.text.startsWith("Live:")) {
             url = bullet.text.slice("Live:".length).trim() || undefined;
           } else if (bullet.text.startsWith("Technologies:")) {
+            // The grammar carries item-level [active:] flags inside the comma list; inactive
+            // items never render, so the mirror drops them rather than leaking the marker text.
             keywords = bullet.text
               .slice("Technologies:".length)
               .split(",")
-              .map((item) => item.trim())
-              .filter((item) => item.length > 0);
+              .map((item) => stripMarkers(item))
+              .filter((item) => item.active && item.text.trim().length > 0)
+              .map((item) => item.text.trim());
           } else if (bullet.text.startsWith("Description:")) {
             description = bullet.text.slice("Description:".length).trim() || undefined;
           } else if (
@@ -338,5 +352,8 @@ export function parseExternalMarkdown(markdown: string): ParseResult {
     }
   }
 
+  if (errors.length > 0) {
+    return { ok: false, errors };
+  }
   return { ok: true, data };
 }

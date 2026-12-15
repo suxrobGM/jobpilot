@@ -195,7 +195,7 @@ export class ResumeService {
     const resume = await this.findOwned(userId, id);
     const content = resume.content === null ? null : readContent(resume.content);
     if (!content) {
-      throw unprocessable("resume has no structured content");
+      throw unprocessable("Base resume has no structured content. Run extract-resume first.");
     }
     return content;
   }
@@ -214,7 +214,23 @@ export class ResumeService {
 
   /** I147: dry-run compatibility report — a report surface, never a gate. */
   async externalCompatibility(userId: string, id: string) {
-    return compatibilityReport(await this.ownedContent(userId, id));
+    const resume = await this.findOwned(userId, id);
+    const content = resume.content === null ? null : readContent(resume.content);
+    if (!content) {
+      // ⊥ 422: a contentless resume is a valid report subject — nothing to lose, no email present.
+      return compatibilityReport({
+        basics: { name: "" },
+        experience: [],
+        projects: [],
+        skills: [],
+        education: [],
+        publications: [],
+        awards: [],
+        certifications: [],
+        sections: [],
+      });
+    }
+    return compatibilityReport(content);
   }
 
   /** I145: full external-grammar parse for mirroring externally-authored content. No DB write. */

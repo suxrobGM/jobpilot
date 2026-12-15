@@ -55,13 +55,18 @@ function startMock() {
         const id = parts[2];
         if (id === BASE_ID) {
           return Response.json({
-            body: { id, is_variant: false, base_resume_id: null, show_variant_tag: false },
+            body: { id, is_variant: false, base_resume_id: null, show_variant_tag: "base-tag" },
           });
         }
         const variant = variants.get(id);
         if (variant) {
           return Response.json({
-            body: { id, is_variant: true, base_resume_id: variant.base, show_variant_tag: false },
+            body: {
+              id,
+              is_variant: true,
+              base_resume_id: variant.base,
+              show_variant_tag: "base-tag",
+            },
           });
         }
         return Response.json({ error: "not found" }, { status: 404 });
@@ -262,6 +267,20 @@ describe("V280 external flow against the mock contract", () => {
       body: BASE_MARKDOWN, // still carries the base resume_id marker
     });
     expect(response.status).toBe(400);
+  });
+
+  it("stale-mapping primitives: a deleted base 404s on read, export and variant creation", async () => {
+    // V289 keys its recovery on these statuses — a deleted external row is indistinguishable
+    // from an unknown id, and the doc clears the mapping rather than recreating anything.
+    const gone = crypto.randomUUID();
+    expect((await authed(`/api/resume/${gone}`)).status).toBe(404);
+    expect((await authed(`/api/resume/${gone}/export/markdown`)).status).toBe(404);
+    const create = await authed(`/api/resume/${gone}/variants`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ variant_label: "x" }),
+    });
+    expect(create.status).toBe(404);
   });
 
   it("variant-of-variant creation is a 400 — a mapped id must be a base", async () => {

@@ -68,7 +68,7 @@ export function CredentialsSection(): ReactElement {
   return (
     <SectionCard
       title="Default login and services"
-      description="The login the pilot tries on boards without their own, and captcha-service API keys (2Captcha / CapSolver). Secrets are encrypted at rest."
+      description="The login the pilot tries on boards without their own, and service API keys (2Captcha / CapSolver, external resume backend). Secrets are encrypted at rest."
       actions={
         <Button
           size="small"
@@ -88,7 +88,7 @@ export function CredentialsSection(): ReactElement {
           <EmptyState
             variant="inline"
             title="No credentials yet"
-            description="Add a default login, or a captcha service's API key."
+            description="Add a default login, or a service API key."
           />
         }
       >

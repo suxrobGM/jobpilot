@@ -34,16 +34,25 @@ export function compatibilityReport(data: ResumeData): CompatibilityReport {
   }
 
   const droppedBasics: string[] = [];
+  if (data.basics.headline) {
+    droppedBasics.push("headline");
+  }
   if (data.basics.website) {
     droppedBasics.push("website");
   }
   if (data.basics.linkedin) {
     droppedBasics.push("linkedin");
   }
+  if (data.experience.some((entry) => entry.location)) {
+    droppedBasics.push("experience locations");
+  }
+  if (data.projects.some((project) => project.start || project.end)) {
+    droppedBasics.push("project dates");
+  }
 
   return {
     unsupportedSections,
-    missingEmail: !data.basics.email?.includes("@"),
+    missingEmail: !data.basics.email || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(data.basics.email),
     unparseableDates,
     droppedBasics,
   };

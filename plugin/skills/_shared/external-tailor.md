@@ -11,22 +11,30 @@ markdown form.
 
 ## 1. Resolve config and token — fresh, every application
 
-Read `GET /api/pilot` again. `externalBackendUrl` missing or unparsable: `failed` with
-`external backend URL not configured` (or the `needs_user` question below when the user can fix
-it — the URL is user-owned configuration).
+Read `GET /api/pilot` again and set `EXTERNAL` to `config.resumeTailoring.externalBackendUrl`
+with any trailing slash stripped — every curl below targets it. Missing or unparsable: this is
+user-owned configuration the user must fix, so it is the deduped `needs_user` question below
+(worded to name the missing backend URL), never a bare `failed`.
 
-Token: `jobpilot-api GET /api/credentials/service/external-resume-backend --out "$JOBPILOT_TEMP/$JOB_KEY-cred.json"`.
+Token — `umask` first, so neither the decrypted response nor the curl config ever exists at an
+ambient umask:
+
+```bash
+umask 077
+jobpilot-api GET /api/credentials/service/external-resume-backend --out "$JOBPILOT_TEMP/$JOB_KEY-cred.json"
+```
+
 The response carries the decrypted key. It never appears in a command line, in output, or in a
 log — extract it from the response file straight into a curl config, which curl reads for you
 (the token stays out of argv because `curl -K` expands the header itself):
 
 ```bash
-umask 077
 CURLRC="$JOBPILOT_TEMP/$JOB_KEY-external.curlrc"
 node -e '
   const fs = require("fs");
   const [respFile, outFile] = process.argv.slice(1);
-  const key = JSON.parse(fs.readFileSync(respFile, "utf8")).apiKey;
+  const parsed = JSON.parse(fs.readFileSync(respFile, "utf8"));
+  const key = parsed ? parsed.apiKey : null;
   if (!key) process.exit(3);
   fs.writeFileSync(outFile, `header = "Authorization: Bearer ${key}"\n`, { mode: 0o600 });
 ' "$JOBPILOT_TEMP/$JOB_KEY-cred.json" "$CURLRC"

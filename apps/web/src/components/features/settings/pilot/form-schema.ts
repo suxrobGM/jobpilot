@@ -21,12 +21,17 @@ const networkingFormSchema = z
     path: ["dailyCap"],
   });
 
-const resumeTailoringFormSchema = z.object({
-  mode: z.enum(["off", "internal", "external"]),
-  externalBackendUrl: z.string().refine((v) => v === "" || /^https?:\/\//.test(v), {
-    message: "Must be an absolute http(s) URL",
-  }),
-});
+const resumeTailoringFormSchema = z
+  .object({
+    mode: z.enum(["off", "internal", "external"]),
+    externalBackendUrl: z.string().refine((v) => v === "" || /^https?:\/\//.test(v), {
+      message: "Must be an absolute http(s) URL",
+    }),
+  })
+  .refine((value) => value.mode !== "external" || value.externalBackendUrl !== "", {
+    message: "Required in external mode",
+    path: ["externalBackendUrl"],
+  });
 
 export const settingsFormSchema = z.object({
   checkIntervalMinutes: z.number().int().min(5),

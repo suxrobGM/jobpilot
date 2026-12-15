@@ -23,10 +23,22 @@ const resumeTailoringConfigSchema = z.object({
 });
 
 /** Write shape: mode is required — a defaulted write would silently revert external to internal. */
-const resumeTailoringWriteSchema = z.object({
-  mode: z.enum(RESUME_TAILORING_MODES),
-  externalBackendUrl: externalBackendUrlSchema.optional(),
-});
+const resumeTailoringWriteSchema = z
+  .object({
+    mode: z.enum(RESUME_TAILORING_MODES),
+    externalBackendUrl: externalBackendUrlSchema.optional(),
+  })
+  .check((ctx) => {
+    // I142: external mode without a backend URL is a config the runtime can only hard-fail on.
+    if (ctx.value.mode === "external" && !ctx.value.externalBackendUrl) {
+      ctx.issues.push({
+        code: "custom",
+        input: ctx.value.externalBackendUrl,
+        message: "externalBackendUrl is required when mode is external",
+        path: ["externalBackendUrl"],
+      });
+    }
+  });
 
 /** The feed modes plus "off". LinkedIn drops "auto": nothing auto-sends there. */
 export const PILOT_EMAIL_AUTONOMY = ["off", ...NETWORKING_AUTONOMY] as const;

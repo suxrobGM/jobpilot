@@ -18,8 +18,30 @@ const MONTHS = [
 
 const YEAR = /^\d{4}$/;
 const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
+const ISO_MONTH = /^(\d{4})-(\d{2})$/;
 const MON_YEAR = /^([A-Za-z]+)\s+(\d{4})$/;
 const PRESENT = /^(present|current|ongoing)$/i;
+
+const MONTH_ABBR = MONTHS.map((m) => m[0].toUpperCase() + m.slice(1, 3));
+
+/**
+ * `YYYY-MM` is unsupported consumer-side but expressible: month precision converts to `Mon YYYY`
+ * rather than hard-blocking real stored data. Anything else passes through verbatim.
+ */
+function expressibleDate(text: string): string | null {
+  const isoMonth = ISO_MONTH.exec(text);
+  if (isoMonth) {
+    const monthIndex = Number.parseInt(isoMonth[2], 10) - 1;
+    if (monthIndex < 0 || monthIndex > 11) {
+      return null;
+    }
+    return `${MONTH_ABBR[monthIndex]} ${isoMonth[1]}`;
+  }
+  if (isValidDate(text)) {
+    return text;
+  }
+  return null;
+}
 
 function isMonthYear(text: string): boolean {
   const match = MON_YEAR.exec(text);
@@ -40,7 +62,8 @@ function isPresentMarker(text: string): boolean {
 
 /**
  * The `(start - end)` range for one entry, or an error naming the entry when either date falls
- * outside the consumer grammar. A missing/empty end means the role is current.
+ * outside the consumer grammar. A missing/empty end means the role is current. Month-precision
+ * ISO dates convert to `Mon YYYY` rather than blocking.
  */
 export function externalDateRange(
   start: string | undefined,
@@ -49,18 +72,20 @@ export function externalDateRange(
 ): { range: string } | { error: string } {
   const trimmedStart = (start ?? "").trim();
   const trimmedEnd = (end ?? "").trim();
-  if (!isValidDate(trimmedStart)) {
+  const startOut = expressibleDate(trimmedStart);
+  if (startOut === null) {
     return {
       error: `${entryLabel}: start date '${start ?? ""}' cannot be expressed in the external date format`,
     };
   }
   if (!trimmedEnd || isPresentMarker(trimmedEnd)) {
-    return { range: `${trimmedStart} - Present` };
+    return { range: `${startOut} - Present` };
   }
-  if (!isValidDate(trimmedEnd)) {
+  const endOut = expressibleDate(trimmedEnd);
+  if (endOut === null) {
     return {
       error: `${entryLabel}: end date '${end}' cannot be expressed in the external date format`,
     };
   }
-  return { range: `${trimmedStart} - ${trimmedEnd}` };
+  return { range: `${startOut} - ${endOut}` };
 }

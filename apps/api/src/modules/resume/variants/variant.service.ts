@@ -8,7 +8,7 @@ import type { z } from "zod/v4";
 import { findOwned, notFound, unprocessable } from "@/common/errors";
 import { toInputJson } from "@/common/json";
 import { renderResumePdf } from "@/common/pdf/render";
-import { ResumeStorage, streamFile } from "@/common/storage/resume.storage";
+import { ResumeStorage, slugifyForDownload, streamFile } from "@/common/storage/resume.storage";
 import { normalizeJobUrl } from "@/common/utils/url";
 import { type Prisma, PrismaClient } from "@/generated/prisma/client";
 import { readContent, toStoredContent } from "../content";
@@ -267,7 +267,11 @@ export class ResumeVariantService {
     if (variant.source === "external") {
       const filePath = this.storage.externalVariantPdfPath(id);
       try {
-        return await streamFile(filePath, "application/pdf", `${variant.label}.pdf`);
+        return await streamFile(
+          filePath,
+          "application/pdf",
+          `${slugifyForDownload(variant.label)}.pdf`,
+        );
       } catch (e) {
         if ((e as NodeJS.ErrnoException).code === "ENOENT") {
           throw notFound("External PDF bytes were never uploaded for this variant");

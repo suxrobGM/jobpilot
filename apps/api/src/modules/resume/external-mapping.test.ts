@@ -98,3 +98,29 @@ describe("ResumeService.update externalResumeId", () => {
     );
   });
 });
+
+function makeContentService(content: unknown) {
+  const db = {
+    resume: {
+      findFirst: async () => ({ id: "r1", content }),
+    },
+  } as unknown as PrismaClient;
+  return new ResumeService(db, {} as ResumeStorage);
+}
+
+describe("ResumeService external-markdown surfaces", () => {
+  it("export 422s with the exact actionable message on contentless resumes", async () => {
+    const svc = makeContentService(null);
+    await expect(svc.exportExternalMarkdown("u1", "r1")).rejects.toThrow(
+      "Base resume has no structured content. Run extract-resume first.",
+    );
+  });
+
+  it("compatibility reports rather than gating on contentless resumes", async () => {
+    const svc = makeContentService(null);
+    const report = await svc.externalCompatibility("u1", "r1");
+    expect(report.missingEmail).toBe(true);
+    expect(report.unsupportedSections).toEqual([]);
+    expect(report.unparseableDates).toEqual([]);
+  });
+});

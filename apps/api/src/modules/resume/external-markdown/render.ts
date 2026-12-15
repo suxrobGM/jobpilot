@@ -13,7 +13,8 @@ const UNSUPPORTED_ARRAYS = ["publications", "awards", "certifications", "section
 export function renderExternalMarkdown(data: ResumeData): RenderResult {
   const errors: string[] = [];
 
-  if (!data.basics.email?.includes("@")) {
+  // The consumer requires local@domain.tld; a bare `a@b` renders then 400s at import time.
+  if (!data.basics.email || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(data.basics.email)) {
     errors.push("basics.email is required — the external format hard-requires an Email bullet");
   }
   for (const key of UNSUPPORTED_ARRAYS) {

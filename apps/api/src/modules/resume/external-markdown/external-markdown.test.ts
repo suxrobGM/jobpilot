@@ -142,10 +142,25 @@ describe("renderExternalMarkdown", () => {
     expect(result.ok).toBe(true);
   });
 
-  it("rejects YYYY-MM month-precision dates the consumer grammar forbids", () => {
+  it("converts YYYY-MM month-precision dates to Mon YYYY rather than blocking", () => {
     const data = fixture();
     data.experience[0].start = "2020-01";
-    expect(renderExternalMarkdown(data).ok).toBe(false);
+    data.experience[0].end = "2024-11";
+    const result = renderExternalMarkdown(data);
+    expect(result.ok).toBe(true);
+    if (result.ok) {
+      expect(result.markdown).toContain("(Jan 2020 - Nov 2024)");
+    }
+  });
+
+  it("rejects truly unparseable free-text dates naming the entry", () => {
+    const data = fixture();
+    data.experience[0].start = "early twenties";
+    const result = renderExternalMarkdown(data);
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.errors.some((e) => e.includes("early twenties"))).toBe(true);
+    }
   });
 });
 
@@ -258,6 +273,43 @@ Pragmatic builder.
     }
   });
 
+  it("strips item-level active markers on technologies and drops inactive items", () => {
+    const data = fixture();
+    const rendered = renderExternalMarkdown(data);
+    if (!rendered.ok) {
+      throw new Error("render failed");
+    }
+    const withFlags = rendered.markdown.replace(
+      "- Technologies: Rust, Rocket",
+      "- Technologies: Rust [active: false], Rocket, Axum [active: true]",
+    );
+    const parsed = parseExternalMarkdown(withFlags);
+    if (!parsed.ok) {
+      throw new Error(`parse failed: ${parsed.errors.join("; ")}`);
+    }
+    expect(parsed.data.projects[0].keywords).toEqual(["Rocket", "Axum"]);
+  });
+
+  it("fails naming a work entry that carries no company", () => {
+    const markdown = [
+      "# Jane Doe",
+      "",
+      "- Email: jane@example.com",
+      "",
+      "## Work Experience",
+      "",
+      "### Senior Engineer (2020 - Present)",
+      "",
+      "- Did things",
+      "",
+    ].join("\n");
+    const parsed = parseExternalMarkdown(markdown);
+    expect(parsed.ok).toBe(false);
+    if (!parsed.ok) {
+      expect(parsed.errors.some((e) => e.includes("no company"))).toBe(true);
+    }
+  });
+
   it("fails when the H1 name is missing", () => {
     const parsed = parseExternalMarkdown("- Email: a@b.co\n\n## Skills\n\n- Go - 50%\n");
     expect(parsed.ok).toBe(false);
@@ -280,10 +332,29 @@ describe("compatibilityReport", () => {
     expect(report.droppedBasics).toContain("linkedin");
   });
 
+  it("reports headline, experience locations and project dates the format cannot hold", () => {
+    const data = fixture();
+    data.basics.headline = "Senior engineer";
+    data.experience[0].location = "Remote";
+    data.projects[0].start = "2023";
+    const report = compatibilityReport(data);
+    expect(report.droppedBasics).toContain("headline");
+    expect(report.droppedBasics).toContain("experience locations");
+    expect(report.droppedBasics).toContain("project dates");
+  });
+
+  it("treats a bare a@b email as missing — the consumer requires a domain dot", () => {
+    const data = fixture();
+    data.basics.email = "a@b";
+    expect(compatibilityReport(data).missingEmail).toBe(true);
+    expect(renderExternalMarkdown(data).ok).toBe(false);
+  });
+
   it("reports a clean resume as fully compatible", () => {
     const report = compatibilityReport(fixture());
     expect(report.unsupportedSections).toEqual([]);
     expect(report.missingEmail).toBe(false);
     expect(report.unparseableDates).toEqual([]);
+    expect(report.droppedBasics).toEqual([]);
   });
 });

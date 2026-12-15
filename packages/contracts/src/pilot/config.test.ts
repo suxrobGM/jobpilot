@@ -37,6 +37,21 @@ describe("resumeTailoring config", () => {
     ).toThrow();
   });
 
+  it("write schema requires externalBackendUrl when mode is external", () => {
+    expect(() =>
+      updatePilotSettingsSchema.parse({ resumeTailoring: { mode: "external" } }),
+    ).toThrow();
+    expect(
+      updatePilotSettingsSchema.parse({
+        resumeTailoring: { mode: "external", externalBackendUrl: "http://localhost:8000" },
+      }).resumeTailoring,
+    ).toEqual({ mode: "external", externalBackendUrl: "http://localhost:8000" });
+    // off and internal carry no URL requirement.
+    expect(
+      updatePilotSettingsSchema.parse({ resumeTailoring: { mode: "internal" } }).resumeTailoring,
+    ).toEqual({ mode: "internal" });
+  });
+
   it("stored config rejects a partial nested object on read", () => {
     // A write that silently dropped mode must not be storable: the read schema has no mode default
     // once the key is present with an invalid shape.
