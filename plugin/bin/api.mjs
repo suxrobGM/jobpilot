@@ -4,11 +4,12 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
-const USAGE = `usage: jobpilot-api <METHOD> <path> [--query key=value]... [--data <json>|@<file>|-] [--out <file>]
+const USAGE = `usage: jobpilot-api <METHOD> <path> [--query key=value]... [--data <json>|@<file>|-] [--data-binary @<file> --content-type <mime>] [--out <file>]
 
   jobpilot-api GET /api/user
   jobpilot-api GET /api/applications --query search=Acme --query limit=100
   jobpilot-api POST /api/feeds --data @body.json
+  jobpilot-api PUT /api/resumes/variants/9/pdf --data-binary @resume.pdf --content-type application/pdf
   jobpilot-api GET /api/resumes/3/pdf --out resume-3.pdf`;
 
 const REQUEST_TIMEOUT_MS = 120_000;
@@ -25,6 +26,8 @@ const PLUGIN_VERSION = /** @type {{ version: string }} */ (
  * @property {string} path API-relative path as given on the command line.
  * @property {[string, string][]} query Query parameters, URL-encoded when the URL is built.
  * @property {string | null} data Inline JSON, `@<file>`, or `-` for stdin.
+ * @property {string | null} dataBinary `@<file>` raw bytes, sent without JSON validation.
+ * @property {string | null} contentType Required with `--data-binary`.
  * @property {string | null} out File that receives the response body instead of stdout.
  */
 
@@ -74,7 +77,15 @@ function parseArgs(argv) {
   }
 
   /** @type {ApiRequest} */
-  const request = { method: method.toUpperCase(), path, query: [], data: null, out: null };
+  const request = {
+    method: method.toUpperCase(),
+    path,
+    query: [],
+    data: null,
+    dataBinary: null,
+    contentType: null,
+    out: null,
+  };
   for (let i = 0; i < rest.length; i += 2) {
     const flag = rest[i];
     const value = rest[i + 1] ?? null;
@@ -90,11 +101,24 @@ function parseArgs(argv) {
       request.query.push([value.slice(0, separator), value.slice(separator + 1)]);
     } else if (flag === "--data" || flag === "-d") {
       request.data = value;
+    } else if (flag === "--data-binary") {
+      if (!value.startsWith("@")) {
+        fail("--data-binary takes @<file>");
+      }
+      request.dataBinary = value;
+    } else if (flag === "--content-type") {
+      request.contentType = value;
     } else if (flag === "--out" || flag === "-o") {
       request.out = value;
     } else {
       fail(`unknown option ${flag}\n\n${USAGE}`);
     }
+  }
+  if (request.data !== null && request.dataBinary !== null) {
+    fail("--data and --data-binary are mutually exclusive");
+  }
+  if (request.dataBinary !== null && request.contentType === null) {
+    fail("--data-binary needs --content-type");
   }
   return request;
 }
@@ -158,13 +182,17 @@ async function main() {
   }
 
   const url = buildUrl(base, request.path, request.query);
-  const body = readBody(request.data);
+  /** @type {string | Buffer | null} */
+  let body = readBody(request.data);
   /** @type {Record<string, string>} */
   const headers = { accept: "application/json", "x-jobpilot-version": PLUGIN_VERSION };
   if (process.env.JOBPILOT_API_TOKEN) {
     headers.authorization = `Bearer ${process.env.JOBPILOT_API_TOKEN}`;
   }
-  if (body !== null) {
+  if (request.dataBinary !== null) {
+    body = readFileSync(/** @type {string} */ (request.dataBinary).slice(1));
+    headers["content-type"] = /** @type {string} */ (request.contentType);
+  } else if (body !== null) {
     headers["content-type"] = "application/json";
   }
 

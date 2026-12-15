@@ -10,6 +10,19 @@ Pick a resume for one job: reuse a variant when one fits, create one only when n
 
 Follow `../_shared/setup.md`; the profile carries `resumes`.
 
+## 0. Mode gate
+
+Read `GET /api/pilot` `config.resumeTailoring.mode` fresh — never reuse a value from an earlier
+application. `off`: tailoring is disabled user-wide; do not tailor and do not substitute the base
+as though it were tailored. Print exactly:
+
+```text
+Tailoring is off in pilot settings (tailoring disabled). No variant created.
+```
+
+and stop. `internal`: continue below. `external`: follow `../_shared/external-tailor.md` instead
+of steps 4-5; steps 1-3 (read the job, pick the base, load the base) still apply.
+
 ## 1. Read the job
 
 - Argument starts with `{`: it is the brief. No browsing.
