@@ -49,6 +49,13 @@ export const resumeDetailSchema = z.object({
   updatedAt: z.date(),
 });
 
+export const externalCompatibilitySchema = z.object({
+  unsupportedSections: z.array(z.string()),
+  missingEmail: z.boolean(),
+  unparseableDates: z.array(z.string()),
+  droppedBasics: z.array(z.string()),
+});
+
 export const resumeUpdatedSchema = z.object({
   id: z.uuid(),
   version: z.number().int(),

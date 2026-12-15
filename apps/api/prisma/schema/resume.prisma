@@ -1,3 +1,12 @@
+// `internal` = built by the server-side tailoring pipeline; `external` = mirrored from the
+// user's external backend with externally-rendered PDF bytes stored verbatim.
+enum VariantSource {
+  internal
+  external
+
+  @@map("variant_source")
+}
+
 model Resume {
   id     String @id @default(uuid(7)) @db.Uuid
   userId String @map("user_id") @db.Uuid
@@ -44,9 +53,7 @@ model ResumeVariant {
   content     Json
   changeNotes String? @map("change_notes")
 
-  // `internal` = built by the server-side tailoring pipeline; `external` = mirrored from the
-  // user's external backend with externally-rendered PDF bytes stored verbatim.
-  source      String  @default("internal")
+  source      VariantSource @default(internal)
 
   // Audit of rewording and restructuring (`VariantRewriteAudit`); null when the variant only reranked.
   rewrites Json?

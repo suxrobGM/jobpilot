@@ -9,6 +9,7 @@ import { sseStream } from "@/common/sse";
 import { deletedResponseSchema, idResponseSchema } from "@/types/response";
 import {
   createResumeSchema,
+  externalCompatibilitySchema,
   resumeDetailSchema,
   resumeListSchema,
   resumeUpdatedSchema,
@@ -91,6 +92,7 @@ export const resumeController = new Elysia({
     ({ user, params }) => svc.externalCompatibility(user.id, params.id),
     {
       params: idParam,
+      response: externalCompatibilitySchema,
       detail: {
         summary: "External-format compatibility report",
         description:

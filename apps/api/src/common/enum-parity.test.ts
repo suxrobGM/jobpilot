@@ -24,6 +24,7 @@ import { PILOT_QUESTION_KINDS, PILOT_QUESTION_STATUSES } from "@jobpilot/contrac
 import { PILOT_REQUEST_SOURCES, PILOT_REQUEST_STATUSES } from "@jobpilot/contracts/pilot/request";
 import { PILOT_RUN_OUTCOMES } from "@jobpilot/contracts/pilot/run";
 import { PILOT_SUBJECT_TYPES } from "@jobpilot/contracts/pilot/tasks";
+import { VARIANT_SOURCES } from "@jobpilot/contracts/resume";
 import { ROLES } from "@jobpilot/contracts/role";
 import {
   UPWORK_INBOX_KINDS,
@@ -78,6 +79,7 @@ const CONTRACTS: Record<PrismaEnumName, readonly string[]> = {
   PilotRunOutcome: PILOT_RUN_OUTCOMES,
   PilotSubjectType: PILOT_SUBJECT_TYPES,
   SalaryCurrency: SALARY_CURRENCIES,
+  VariantSource: VARIANT_SOURCES,
   SalaryPeriod: SALARY_PERIODS,
   UpworkInboxKind: UPWORK_INBOX_KINDS,
   UpworkInboxStatus: UPWORK_INBOX_STATUSES,

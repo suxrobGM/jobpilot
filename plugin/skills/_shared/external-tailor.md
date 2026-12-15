@@ -51,6 +51,15 @@ resume backend at $JOBPILOT_WEB/settings/pilot." Before asking, scan open questi
 open, return `failed` with the same named cause instead of asking again. A 401 or 403 from the
 backend means the token is wrong — same question, reworded to say the saved token was rejected.
 
+How the question is asked depends on where you run. Inside a job-apply worker, the worker
+envelope carries `needs_user` — park the job per `job.apply.md`. Everywhere else (a `resume.tailor`
+task, an interactive `tailor-resume` session) there is no worker envelope: write the question
+yourself — `POST /api/pilot/questions` with `kind` `"question"`, `subjectType` `"job"` and
+`subjectId` `"<feedId>:<jobKey>"` when a job context exists (omit both otherwise), `prompt` naming
+the missing piece, `options` `[]` — then end the run `failed` with the same named cause; the
+user's answer arrives on the question row and the next run picks it up. In an interactive session
+you may instead simply ask the user directly and continue in the same conversation.
+
 ## 2. Resolve the mapping
 
 The base resume row (`GET /api/resumes/$BASE_ID`) carries `externalResumeId`. Null: the resume
@@ -68,8 +77,12 @@ curl -sS -K "$CURLRC" "$EXTERNAL/api/resume/<id>"
 - Both hold: `jobpilot-api PUT /api/resumes/$BASE_ID --data '{"externalResumeId":"<id>"}'`
   (write the body file first, per the jobpilot-api rules).
 
-A 404 or 403 fetching the mapped base — or a 400/404 creating the variant — means the mapping is
-stale (the external row was deleted or belongs to someone else). Clear it
+A 404 or 403 fetching the mapped base — or a 400/403/404 creating the variant — can mean a stale
+mapping (the external row was deleted or belongs to someone else), but it can also mean a dead
+token: backends that treat an unresolvable bearer as anonymous answer a private base with 404.
+Never clear a mapping on a first 404 — re-resolve the credential (step 1, the token may have been
+rotated server-side), rebuild the curlrc, and retry once. Only when the retried call still 404s
+with a freshly-resolved token is the mapping stale: clear it
 (`PUT /api/resumes/$BASE_ID` with `externalResumeId` null — write `{"externalResumeId":null}`),
 never recreate the external base yourself, and ask the remap question naming the cause.
 
@@ -106,9 +119,11 @@ curl -sS -K "$CURLRC" -X POST -H 'content-type: application/json' \
 ```
 
 Body: `{ "company_name", "role_title", "variant_label": "<Company> - <Job title>",
-"job_description": "<brief summary>", "target_date": "<YYYY-MM or omit>" }`. The 201 response
-carries the new id at `body.id` — capture it as `EXTERNAL_VARIANT_ID`. A 400 here means the
-mapped id is itself a variant: treat as a stale mapping (step 2).
+"job_description": "<brief summary>", "target_date": "<YYYY-MM or omit>", "visibility": "private" }`.
+The visibility pin is load-bearing: unset, the variant inherits the base's visibility, and a
+public or unlisted base would make the tailored content and the job metadata anonymously
+fetchable. The 201 response carries the new id at `body.id` — capture it as `EXTERNAL_VARIANT_ID`.
+A 400 here means the mapped id is itself a variant: treat as a stale mapping (step 2).
 
 ## 6. Import the tailored markdown into the variant
 
