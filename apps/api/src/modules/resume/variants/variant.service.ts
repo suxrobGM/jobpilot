@@ -22,7 +22,7 @@ import {
   variantRewriteAuditSchema,
 } from "./variant.schema";
 
-// Text column validated app-side at write; a value outside the set means hand-edited data.
+// Enum column; the runtime narrowing stays as defense against hand-edited data.
 function asVariantSource(value: string): VariantSource {
   return (VARIANT_SOURCES as readonly string[]).includes(value)
     ? (value as VariantSource)

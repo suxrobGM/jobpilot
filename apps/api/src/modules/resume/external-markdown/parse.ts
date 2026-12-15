@@ -250,9 +250,10 @@ export function parseExternalMarkdown(markdown: string): ParseResult {
         if (description) {
           bullets.unshift(description);
         }
-        if (!pair.tail) {
-          // company is optional in the consumer grammar but required by ResumeData.
-          errors.push(`work entry '${pair.head}' has no company — the mirror cannot represent it`);
+        if (!pair.tail || !pair.head) {
+          // company is optional in the consumer grammar but required by ResumeData — dropped
+          // rather than 422, the same named loss as non-conforming contact fields: a hard-fail
+          // here wedges every apply into a mirror failure loop the user cannot fix locally.
           continue;
         }
         data.experience.push({

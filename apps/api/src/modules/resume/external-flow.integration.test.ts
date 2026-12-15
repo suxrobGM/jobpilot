@@ -33,17 +33,35 @@ resume_id: "${BASE_ID}"
 - Led team of 5
 `;
 
-/** Minimal faithful contract: auth everywhere, envelope JSON, clone-on-variant, marker rules. */
+/** Minimal faithful contract: envelope JSON, clone-on-variant, marker rules — and the real auth
+ * shape: reads degrade anonymous (private rows 404), writes are strict-auth 401, /auth/me strict. */
 function startMock() {
   const variants = new Map<string, { markdown: string | null; base: string }>();
   return Bun.serve({
     port: 0,
     async fetch(req) {
       const url = new URL(req.url);
-      if (req.headers.get("authorization") !== `Bearer ${TOKEN}`) {
-        return Response.json({ error: "unauthorized" }, { status: 401 });
-      }
+      const authed = req.headers.get("authorization") === `Bearer ${TOKEN}`;
       const parts = url.pathname.split("/").filter(Boolean);
+
+      // GET /api/auth/me — strict auth, the doc's token probe
+      if (req.method === "GET" && parts.length === 3 && parts[1] === "auth" && parts[2] === "me") {
+        if (!authed) {
+          return Response.json({ error: "unauthorized" }, { status: 401 });
+        }
+        return Response.json({ body: { id: "user-1" } });
+      }
+
+      // Reads degrade to anonymous: every mock row is private, so unauthenticated reads 404.
+      const isWrite =
+        req.method === "POST" &&
+        (parts[3] === "variants" || (parts[3] === "import" && parts[4] === "markdown"));
+      if (!authed) {
+        if (isWrite) {
+          return Response.json({ error: "unauthorized" }, { status: 401 });
+        }
+        return Response.json({ error: "not found" }, { status: 404 });
+      }
 
       // GET /api/resume/:id — ownership + variant flags
       if (
@@ -249,9 +267,22 @@ describe("V280 external flow against the mock contract", () => {
     expect(Buffer.from(await served.arrayBuffer()).equals(pdf)).toBe(true);
   });
 
-  it("401s every call including exports without the bearer", async () => {
-    const response = await fetch(`${externalBase}/api/resume/${BASE_ID}/export/markdown`);
-    expect(response.status).toBe(401);
+  it("degrades bearer-less reads to anonymous 404 while writes and the auth probe stay strict 401", async () => {
+    // The real backend's MaybeAuthSession read routes treat a missing or dead token as anonymous;
+    // the private base then reads as not-found. Strict-auth writes and /auth/me answer 401 —
+    // the asymmetry the doc's dead-token probe relies on.
+    const read = await fetch(`${externalBase}/api/resume/${BASE_ID}/export/markdown`);
+    expect(read.status).toBe(404);
+    const write = await fetch(`${externalBase}/api/resume/${BASE_ID}/variants`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ variant_label: "x" }),
+    });
+    expect(write.status).toBe(401);
+    const probe = await fetch(`${externalBase}/api/auth/me`);
+    expect(probe.status).toBe(401);
+    const authedProbe = await authed("/api/auth/me");
+    expect(authedProbe.status).toBe(200);
   });
 
   it("marker mismatch on variant import is a 400", async () => {

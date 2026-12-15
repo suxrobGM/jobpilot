@@ -79,12 +79,22 @@ curl -sS -K "$CURLRC" "$EXTERNAL/api/resume/<id>"
 
 A 404 or 403 fetching the mapped base — or a 400/403/404 creating the variant — can mean a stale
 mapping (the external row was deleted or belongs to someone else), but it can also mean a dead
-token: backends that treat an unresolvable bearer as anonymous answer a private base with 404.
-Never clear a mapping on a first 404 — re-resolve the credential (step 1, the token may have been
-rotated server-side), rebuild the curlrc, and retry once. Only when the retried call still 404s
-with a freshly-resolved token is the mapping stale: clear it
-(`PUT /api/resumes/$BASE_ID` with `externalResumeId` null — write `{"externalResumeId":null}`),
-never recreate the external base yourself, and ask the remap question naming the cause.
+token: the read routes treat an unresolvable bearer as anonymous, and an anonymous read of a
+private base is the same 404 a deleted row gives. Never clear a mapping on a read alone — probe
+the strict-auth identity route first:
+
+```bash
+curl -sS -K "$CURLRC" -o /dev/null -w '%{http_code}' "$EXTERNAL/api/auth/me"
+```
+
+Writes like variant creation are strict-auth too, but reads are not, so this probe is the only
+cheap token check. 401 or 403 there: the token is dead — the token-rejected question, never the
+remap question, and leave the mapping untouched. 200 there and the base still 404s: first
+re-resolve the credential (step 1 — the token may have been rotated server-side), rebuild the
+curlrc, retry once. Only when the retried call still 404s behind a live token is the mapping
+stale: clear it (`PUT /api/resumes/$BASE_ID` with `externalResumeId` null — write
+`{"externalResumeId":null}`), never recreate the external base yourself, and ask the remap
+question naming the cause.
 
 ## 3. Fetch the base markdown
 

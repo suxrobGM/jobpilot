@@ -290,7 +290,9 @@ Pragmatic builder.
     expect(parsed.data.projects[0].keywords).toEqual(["Rocket", "Axum"]);
   });
 
-  it("fails naming a work entry that carries no company", () => {
+  it("drops a work entry that carries no company rather than wedging the mirror", () => {
+    // company is optional in the external grammar, so real exports can carry these; a hard-fail
+    // would retry-loop every apply on content only the user can fix externally.
     const markdown = [
       "# Jane Doe",
       "",
@@ -302,12 +304,17 @@ Pragmatic builder.
       "",
       "- Did things",
       "",
+      "### Engineer - Tech Corp (2016 - 2019)",
+      "",
+      "- Did other things",
+      "",
     ].join("\n");
     const parsed = parseExternalMarkdown(markdown);
-    expect(parsed.ok).toBe(false);
     if (!parsed.ok) {
-      expect(parsed.errors.some((e) => e.includes("no company"))).toBe(true);
+      throw new Error(`parse failed: ${parsed.errors.join("; ")}`);
     }
+    expect(parsed.data.experience).toHaveLength(1);
+    expect(parsed.data.experience[0].company).toBe("Tech Corp");
   });
 
   it("fails when the H1 name is missing", () => {
