@@ -156,12 +156,18 @@ curl -sS -K "$CURLRC" -X POST -H 'content-type: text/markdown' \
 ## 7. Export the PDF
 
 ```bash
-curl -sS -K "$CURLRC" "$EXTERNAL/api/resume/$EXTERNAL_VARIANT_ID/export/pdf" \
-  -o "$JOBPILOT_TEMP/$JOB_KEY-resume.pdf"
+STATUS=$(curl -sS -K "$CURLRC" -w '%{http_code}' -o "$JOBPILOT_TEMP/$JOB_KEY-resume.pdf" \
+  "$EXTERNAL/api/resume/$EXTERNAL_VARIANT_ID/export/pdf")
 ```
 
-The first bytes must be `%PDF-`; anything else is a backend failure — `failed` with the response
-status, retriable. This file is what the form gets in the fill step.
+A 422 naming print overflow means the content exceeds one page — the renderer paginates to a
+single sheet, so retry with print caps in descending order of generosity:
+`?print_projects=4&print_experiences=2` first, then `?print_projects=2&print_experiences=1`.
+Caps truncate only the print rendering, never the stored content or the mirror. Still
+overflowing at the tightest caps is `failed` naming the print overflow — the tailoring itself
+has to get shorter, no retry of the same bytes helps. Any other non-200 is a backend failure —
+`failed` with the response status, retriable. On 200 the first bytes must be `%PDF-`; anything
+else is a backend failure, same routing. This file is what the form gets in the fill step.
 
 ## 8. Mirror into JobPilot
 

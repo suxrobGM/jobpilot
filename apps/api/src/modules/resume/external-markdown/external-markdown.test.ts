@@ -265,6 +265,22 @@ Pragmatic builder.
     }
   });
 
+  it("keeps phones whose only fault is parenthesized formatting", () => {
+    const markdown = `# Jane
+- Email: jane@example.com
+- Mobile: (+63) 969 643 5518
+
+## Skills
+
+- Go - 50%
+`;
+    const parsed = parseExternalMarkdown(markdown);
+    expect(parsed.ok).toBe(true);
+    if (parsed.ok) {
+      expect(parsed.data.basics.phone).toBe("+63 969 643 5518");
+    }
+  });
+
   it("reports malformed input with parser messages", () => {
     const parsed = parseExternalMarkdown("# Jane\n\n## Nonsense Section\n\n- hi\n");
     expect(parsed.ok).toBe(false);

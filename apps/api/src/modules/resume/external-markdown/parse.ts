@@ -193,7 +193,15 @@ export function parseExternalMarkdown(markdown: string): ParseResult {
 
   const email = header.Email ?? "";
   const mobile = header.Mobile;
-  const phoneParsed = mobile ? optionalPhoneSchema.safeParse(mobile) : null;
+  // libphonenumber rejects a leading '(' before the country code, a common hand-written
+  // formatting — retry with parentheses stripped before dropping the number entirely.
+  const phoneParsed = mobile
+    ? (["raw", "deparenthesized"] as const)
+        .map((mode) =>
+          optionalPhoneSchema.safeParse(mode === "raw" ? mobile : mobile.replace(/[()]/g, "")),
+        )
+        .find((attempt) => attempt.success)
+    : null;
 
   const data: ResumeData = {
     basics: {
