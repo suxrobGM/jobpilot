@@ -30,6 +30,22 @@ export const resumeVariantController = new Elysia({
   detail: { tags: ["Resumes"] },
 })
   .use(authGuard)
+  .put(
+    "/variants/:id/pdf",
+    async ({ user, params, request }) => {
+      const bytes = Buffer.from(await request.arrayBuffer());
+      return svc.uploadVariantPdf(user.id, params.id, bytes);
+    },
+    {
+      params: idParam,
+      response: idResponseSchema,
+      detail: {
+        summary: "Upload external variant PDF",
+        description:
+          "Stores externally-produced PDF bytes as the variant's served document. Only valid for variants mirrored from the external backend; 422 otherwise or when the bytes are not a PDF.",
+      },
+    },
+  )
   .get("/variants/:id/pdf", ({ user, params }) => svc.renderVariantPdf(user.id, params.id), {
     params: idParam,
     detail: {

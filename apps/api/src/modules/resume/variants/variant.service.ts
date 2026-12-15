@@ -8,7 +8,7 @@ import type { z } from "zod/v4";
 import { findOwned, notFound, unprocessable } from "@/common/errors";
 import { toInputJson } from "@/common/json";
 import { renderResumePdf } from "@/common/pdf/render";
-import { ResumeStorage } from "@/common/storage/resume.storage";
+import { ResumeStorage, streamFile } from "@/common/storage/resume.storage";
 import { normalizeJobUrl } from "@/common/utils/url";
 import { type Prisma, PrismaClient } from "@/generated/prisma/client";
 import { readContent, toStoredContent } from "../content";
@@ -28,6 +28,8 @@ function asVariantSource(value: string): VariantSource {
     ? (value as VariantSource)
     : "internal";
 }
+
+const MAX_EXTERNAL_PDF_BYTES = 10 * 1024 * 1024;
 
 type ResumeVariantCreateInput = z.infer<typeof resumeVariantCreateSchema>;
 type ResumeVariantPatch = z.infer<typeof resumeVariantPatchSchema>;
@@ -88,6 +90,7 @@ export class ResumeVariantService {
     ...ids: string[]
   ): Promise<void> {
     await this.storage.deleteGeneratedVariantFiles(...ids);
+    await this.storage.deleteExternalVariantFiles(...ids);
     publishResumeEvent(userId, { type: "variant.deleted", resumeId, variantIds: ids });
   }
 
@@ -238,8 +241,40 @@ export class ResumeVariantService {
     return { deletedCount: result.count };
   }
 
+  /**
+   * Stores externally-produced PDF bytes as the variant's served document. The cloud can never
+   * re-render them (C55), so they live outside the cache sweep and the upload is a user-data write.
+   */
+  async uploadVariantPdf(userId: string, id: string, bytes: Buffer) {
+    const variant = await this.findVariant(userId, id);
+    if (variant.source !== "external") {
+      throw unprocessable("PDF upload is only valid for externally-mirrored variants");
+    }
+    if (bytes.length > MAX_EXTERNAL_PDF_BYTES) {
+      throw unprocessable("PDF exceeds the 10MB limit");
+    }
+    if (!bytes.subarray(0, 5).equals(Buffer.from("%PDF-"))) {
+      throw unprocessable("Uploaded bytes are not a PDF document");
+    }
+    await this.storage.saveExternalVariantPdf(id, bytes);
+    // The bump cache-busts `variantPdfUrl`'s `?v=` — a stable key would serve browser-stale bytes.
+    await this.prisma.resumeVariant.update({ where: { id }, data: { updatedAt: new Date() } });
+    return { id };
+  }
+
   async renderVariantPdf(userId: string, id: string) {
     const variant = await this.findVariant(userId, id);
+    if (variant.source === "external") {
+      const filePath = this.storage.externalVariantPdfPath(id);
+      try {
+        return await streamFile(filePath, "application/pdf", `${variant.label}.pdf`);
+      } catch (e) {
+        if ((e as NodeJS.ErrnoException).code === "ENOENT") {
+          throw notFound("External PDF bytes were never uploaded for this variant");
+        }
+        throw e;
+      }
+    }
     return this.storage.serveCachedPdf(
       this.storage.generatedVariantPath(variant.id, variant.updatedAt.getTime()),
       () => renderResumePdf(readContent(variant.content)),

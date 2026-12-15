@@ -1,6 +1,7 @@
 import { cron, Patterns } from "@elysiajs/cron";
 import { container } from "@/common/di/container";
 import { logger } from "@/common/logger";
+import { ResumeStorage } from "@/common/storage/resume.storage";
 import { env } from "@/env";
 import { PrismaClient } from "@/generated/prisma/client";
 import { applyRetention } from "./retention";
@@ -15,7 +16,7 @@ export const retentionJob = cron({
       return;
     }
 
-    applyRetention(container.get(PrismaClient), new Date())
+    applyRetention(container.get(PrismaClient), new Date(), container.get(ResumeStorage))
       .then((counts) => logger.info({ ...counts }, "Retention cleanup complete"))
       .catch((err) => logger.error({ err }, "Retention cleanup failed"));
   },

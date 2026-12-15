@@ -8,12 +8,16 @@ import {
   isPrismaError,
   notFound,
   PRISMA_ERRORS,
+  unprocessable,
 } from "@/common/errors";
 import { renderResumePdf } from "@/common/pdf/render";
 import { ResumeStorage, streamFile } from "@/common/storage/resume.storage";
 import { PrismaClient, type Resume } from "@/generated/prisma/client";
 import { findProfileMismatches } from "./consistency";
 import { readContent, toStoredContent } from "./content";
+import { compatibilityReport } from "./external-markdown/compatibility";
+import { parseExternalMarkdown } from "./external-markdown/parse";
+import { renderExternalMarkdown } from "./external-markdown/render";
 import { publishResumeEvent } from "./resume.events";
 import type { createResumeSchema, updateResumeSchema } from "./resume.schema";
 
@@ -184,6 +188,44 @@ export class ResumeService {
     await this.storage.deleteAllResumeArtifacts([{ id, ...resume }]);
 
     return { deleted: id };
+  }
+
+  /** The structured content or a 422 — every external-markdown surface needs it. */
+  private async ownedContent(userId: string, id: string) {
+    const resume = await this.findOwned(userId, id);
+    const content = resume.content === null ? null : readContent(resume.content);
+    if (!content) {
+      throw unprocessable("resume has no structured content");
+    }
+    return content;
+  }
+
+  /** I144: deterministic render into the external backend's markdown grammar. */
+  async exportExternalMarkdown(userId: string, id: string): Promise<string> {
+    const content = await this.ownedContent(userId, id);
+    const result = renderExternalMarkdown(content);
+    if (!result.ok) {
+      throw unprocessable("resume cannot be represented in the external markdown format", {
+        errors: result.errors,
+      });
+    }
+    return result.markdown;
+  }
+
+  /** I147: dry-run compatibility report — a report surface, never a gate. */
+  async externalCompatibility(userId: string, id: string) {
+    return compatibilityReport(await this.ownedContent(userId, id));
+  }
+
+  /** I145: full external-grammar parse for mirroring externally-authored content. No DB write. */
+  parseExternal(markdown: string) {
+    const result = parseExternalMarkdown(markdown);
+    if (!result.ok) {
+      throw unprocessable("markdown does not conform to the external resume format", {
+        errors: result.errors,
+      });
+    }
+    return result.data;
   }
 
   findOwned(userId: string, id: string): Promise<Resume> {

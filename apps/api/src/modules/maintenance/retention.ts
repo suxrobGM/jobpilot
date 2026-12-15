@@ -1,5 +1,6 @@
 import { UNUSED_VARIANT_DAYS } from "@jobpilot/contracts/resume";
 import { DAY_MS } from "@/common/date/buckets";
+import type { ResumeStorage } from "@/common/storage/resume.storage";
 import { type JobStatus, Prisma, type PrismaClient } from "@/generated/prisma/client";
 import { SERVER_SKIP_REASONS } from "@/modules/pilot/skip-reasons";
 import { notProtectedVariant } from "@/modules/resume/variants/variant.schema";
@@ -9,7 +10,7 @@ interface RetentionRule {
   name: string;
   days: number;
   /** Deletes or blanks the rows older than `before`; never a row something still reads. */
-  apply: (db: PrismaClient, before: Date) => Promise<{ count: number }>;
+  apply: (db: PrismaClient, before: Date, storage?: ResumeStorage) => Promise<{ count: number }>;
 }
 
 const FOUND: JobStatus[] = ["queued", "pending"];
@@ -113,10 +114,23 @@ export const RETENTION_RULES = [
   {
     name: "resumeVariants",
     days: UNUSED_VARIANT_DAYS,
-    apply: (db, before) =>
-      db.resumeVariant.deleteMany({
-        where: { createdAt: { lt: before }, applicationId: null, ...notProtectedVariant },
-      }),
+    // deleteMany bypasses `afterVariantsDeleted`, so external PDF bytes are reaped here — the
+    // TTL-cache eviction internal files rely on cannot touch the external storage class.
+    apply: async (db, before, storage) => {
+      const where = { createdAt: { lt: before }, applicationId: null, ...notProtectedVariant };
+      const candidates = await db.resumeVariant.findMany({ where, select: { id: true } });
+      const result = await db.resumeVariant.deleteMany({ where });
+      if (candidates.length > 0) {
+        // Lazy: a top-level value import of the container would validate env in tests.
+        const files =
+          storage ??
+          (await import("@/common/di/container")).container.get(
+            (await import("@/common/storage/resume.storage")).ResumeStorage,
+          );
+        await files.deleteExternalVariantFiles(...candidates.map((row) => row.id));
+      }
+      return result;
+    },
   },
   {
     name: "staleProposals",
@@ -209,11 +223,12 @@ export type RetentionRuleName = (typeof RETENTION_RULES)[number]["name"];
 export async function applyRetention(
   db: PrismaClient,
   now: Date,
+  storage?: ResumeStorage,
 ): Promise<Record<RetentionRuleName, number>> {
   const counts: Partial<Record<RetentionRuleName, number>> = {};
   for (const rule of RETENTION_RULES) {
     const before = new Date(now.getTime() - rule.days * DAY_MS);
-    counts[rule.name] = (await rule.apply(db, before)).count;
+    counts[rule.name] = (await rule.apply(db, before, storage)).count;
   }
   return counts as Record<RetentionRuleName, number>;
 }

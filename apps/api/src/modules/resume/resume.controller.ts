@@ -1,3 +1,4 @@
+import { resumeDataSchema } from "@jobpilot/contracts/resume";
 import { idParam } from "@jobpilot/contracts/shared";
 import { resumeChannel } from "@jobpilot/contracts/sse";
 import { Elysia } from "elysia";
@@ -70,6 +71,48 @@ export const resumeController = new Elysia({
         "Updates a master resume's label and/or structured content, bumping the version when content changes, and returns the id and new version.",
     },
   })
+  .get(
+    "/:id/external-markdown",
+    async ({ user, params }) => {
+      const markdown = await svc.exportExternalMarkdown(user.id, params.id);
+      return new Response(markdown, { headers: { "content-type": "text/markdown" } });
+    },
+    {
+      params: idParam,
+      detail: {
+        summary: "Export resume as external markdown",
+        description:
+          "Renders the resume's structured content into the external backend's markdown grammar. 422 when content the fixed-section format cannot represent is present.",
+      },
+    },
+  )
+  .get(
+    "/:id/external-compatibility",
+    ({ user, params }) => svc.externalCompatibility(user.id, params.id),
+    {
+      params: idParam,
+      detail: {
+        summary: "External-format compatibility report",
+        description:
+          "Dry-run report of what the external markdown format cannot represent for this resume. Never a gate — always a 200 report.",
+      },
+    },
+  )
+  .post(
+    "/parse-external-markdown",
+    async ({ request }) => {
+      const markdown = await request.text();
+      return svc.parseExternal(markdown);
+    },
+    {
+      response: resumeDataSchema,
+      detail: {
+        summary: "Parse external markdown",
+        description:
+          "Parses markdown in the external backend's grammar into structured ResumeData for mirroring externally-authored content. 422 with parser messages on malformed input. Writes nothing.",
+      },
+    },
+  )
   .delete("/:id", ({ user, params }) => svc.remove(user.id, params.id), {
     params: idParam,
     response: deletedResponseSchema,

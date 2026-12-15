@@ -34,13 +34,7 @@ function isValidDate(text: string): boolean {
   return YEAR.test(text) || ISO_DAY.test(text) || isMonthYear(text);
 }
 
-/** True when the free-text value fits the consumer date grammar. */
-export function isExternalDate(text: string): boolean {
-  return isValidDate(text.trim());
-}
-
-/** True when the value reads as an open-ended end date. */
-export function isPresentMarker(text: string): boolean {
+function isPresentMarker(text: string): boolean {
   return PRESENT.test(text.trim());
 }
 
@@ -56,13 +50,17 @@ export function externalDateRange(
   const trimmedStart = (start ?? "").trim();
   const trimmedEnd = (end ?? "").trim();
   if (!isValidDate(trimmedStart)) {
-    return { error: `${entryLabel}: start date '${start ?? ""}' cannot be expressed in the external date format` };
+    return {
+      error: `${entryLabel}: start date '${start ?? ""}' cannot be expressed in the external date format`,
+    };
   }
   if (!trimmedEnd || isPresentMarker(trimmedEnd)) {
     return { range: `${trimmedStart} - Present` };
   }
   if (!isValidDate(trimmedEnd)) {
-    return { error: `${entryLabel}: end date '${end}' cannot be expressed in the external date format` };
+    return {
+      error: `${entryLabel}: end date '${end}' cannot be expressed in the external date format`,
+    };
   }
   return { range: `${trimmedStart} - ${trimmedEnd}` };
 }
