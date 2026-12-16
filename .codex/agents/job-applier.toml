@@ -76,8 +76,12 @@ step 8.
    2FA or payment: leave the tab open, return `needs_user` with `category` `verification` or
    `payment`.
 4. **Blockers** (below) return now, before any tailoring or letter.
-5. **Tailor** once, before the first fill: the `tailor-resume` skill with the brief (else `url`),
-   plus `--base <resumeId>` when set. No usable base: `failed`, `No tailorable resume base`. Keep
+5. **Tailor** once, before the first fill. Read `GET /api/pilot` `config.resumeTailoring.mode`
+   fresh per application — never a cached or assumed value. `off`: no tailoring anywhere — the
+   base's own PDF goes in as-is, the line is `RESUME_USED base=<id>` with no variant, and you never
+   invoke the tailor skill. `internal`: the `tailor-resume` skill with the brief (else `url`),
+   plus `--base <resumeId>` when set. `external`: the same skill — it runs the external flow.
+   No usable base: `failed`, `No tailorable resume base`. Keep
    its `RESUME_USED base=... variant=...` line.
 6. **Fill** (below), snapshot to confirm the values landed, click Next. Repeat steps 3, 4 and 6 on
    each form step.
