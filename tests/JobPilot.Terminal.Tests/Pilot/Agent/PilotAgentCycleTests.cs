@@ -84,7 +84,7 @@ public sealed class PilotAgentCycleTests : IDisposable
         // command and its Enter concatenate in the composer and submit as one corrupted line.
         var pairing = NewPairing() with { Provider = Provider.Devin };
         store.Save(pairing);
-        pilot.Start(pairing);
+        await pilot.StartAsync(pairing, TestContext.Current.CancellationToken);
         var conn = Live;
 
         await pilot.SendCycleAsync(pairing.Provider, "run-1", TestContext.Current.CancellationToken);
@@ -106,7 +106,7 @@ public sealed class PilotAgentCycleTests : IDisposable
         // window; the hold gives up at the deadline and that must be logged, or a stall is invisible.
         var pairing = NewPairing() with { Provider = Provider.Devin };
         store.Save(pairing);
-        pilot.Start(pairing);
+        await pilot.StartAsync(pairing, TestContext.Current.CancellationToken);
         var conn = Live;
 
         var cycle = pilot.SendCycleAsync(pairing.Provider, "run-quiet", TestContext.Current.CancellationToken);
