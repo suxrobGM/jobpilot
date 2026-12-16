@@ -6,7 +6,13 @@ export const createResumeSchema = z.object({
   content: resumeDataSchema.optional(),
 });
 
-export const updateResumeSchema = createResumeSchema.partial();
+// Not createResumeSchema.partial(): the mapping key must not be settable at create time — it is
+// agent-recorded against the user's external backend after the row exists (V283/V294).
+export const updateResumeSchema = z.object({
+  label: z.string().min(1).optional(),
+  content: resumeDataSchema.optional(),
+  externalResumeId: z.uuid().nullish(),
+});
 
 export const resumeSummarySchema = z.object({
   id: z.uuid(),
@@ -37,9 +43,17 @@ export const resumeDetailSchema = z.object({
   sourceMimeType: z.string().nullable(),
   sourceSizeBytes: z.number().int().nullable(),
   isPrimary: z.boolean(),
+  externalResumeId: z.uuid().nullable(),
   profileMismatches: z.array(profileMismatchSchema),
   createdAt: z.date(),
   updatedAt: z.date(),
+});
+
+export const externalCompatibilitySchema = z.object({
+  unsupportedSections: z.array(z.string()),
+  missingEmail: z.boolean(),
+  unparseableDates: z.array(z.string()),
+  droppedBasics: z.array(z.string()),
 });
 
 export const resumeUpdatedSchema = z.object({

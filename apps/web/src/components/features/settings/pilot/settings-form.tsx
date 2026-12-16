@@ -14,6 +14,7 @@ import { PilotStateLoader } from "../../pilot/state/pilot-state-loader";
 import { SettingsCard } from "../settings-card";
 import { settingsFormSchema, toFormValues, toSettings } from "./form-schema";
 import { NetworkingSection } from "./networking-section";
+import { ResumeTailoringSection } from "./resume-tailoring-section";
 import { ScheduleSection } from "./schedule-section";
 
 export function PilotSettingsForm(): ReactElement {
@@ -64,6 +65,9 @@ function SettingsEditor(props: SettingsEditorProps): ReactElement {
       <Stack spacing={2}>
         <SettingsCard>
           <ScheduleSection form={form} />
+        </SettingsCard>
+        <SettingsCard>
+          <ResumeTailoringSection form={form} />
         </SettingsCard>
         <SettingsCard>
           <NetworkingSection form={form} />

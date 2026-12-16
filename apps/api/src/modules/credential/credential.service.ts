@@ -4,6 +4,8 @@ import {
   type CredentialInput,
   type CredentialKind,
   type CredentialPatch,
+  SERVICE_PROVIDERS,
+  type ServiceProvider,
 } from "@jobpilot/contracts/credential";
 import { inject, injectable } from "@needle-di/core";
 import { CryptoService, SECRET_CONTEXTS } from "@/common/crypto";
@@ -33,13 +35,21 @@ const CREDENTIAL_INCLUDE = {
 
 type CredentialRow = Prisma.CredentialGetPayload<{ include: typeof CREDENTIAL_INCLUDE }>;
 
+// The column is free text post-migration; writes validate against SERVICE_PROVIDERS, so a value
+// outside the set means hand-edited data — reported as null rather than crashing the list.
+function asServiceProvider(value: string | null): ServiceProvider | null {
+  return (SERVICE_PROVIDERS as readonly string[]).includes(value ?? "")
+    ? (value as ServiceProvider)
+    : null;
+}
+
 /** Secrets never leave through the list: only whether each one is set. */
 function toRecord(row: CredentialRow) {
   return {
     id: row.id,
     kind: row.kind,
     board: row.board,
-    provider: row.provider,
+    provider: asServiceProvider(row.provider),
     email: row.email,
     hasPassword: row.password !== null,
     hasApiKey: row.apiKey !== null,
@@ -175,6 +185,29 @@ export class CredentialService {
       }
     }
     return null;
+  }
+
+  /**
+   * The decrypted key for one service provider, owner-scoped. The agent reads integration tokens
+   * through this — the value never appears in list payloads or logs.
+   */
+  async resolveServiceCredential(
+    userId: string,
+    provider: ServiceProvider,
+  ): Promise<{ provider: ServiceProvider; apiKey: string } | null> {
+    const row = await this.prisma.credential.findFirst({
+      where: { userId, kind: "service", provider, apiKey: { not: null } },
+      select: { apiKey: true },
+    });
+    if (!row?.apiKey) {
+      return null;
+    }
+    const apiKey = await this.crypto.decryptFor(
+      userId,
+      SECRET_CONTEXTS.credentialApiKey,
+      row.apiKey,
+    );
+    return { provider, apiKey };
   }
 
   private encryptPassword(userId: string, password: string): Promise<string> {

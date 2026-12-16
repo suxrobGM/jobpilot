@@ -62,7 +62,7 @@ async function whereByRule(): Promise<Record<RetentionRuleName, string>> {
   );
   for (const rule of RETENTION_RULES) {
     current = rule.name;
-    await rule.apply(db as PrismaClient, new Date());
+    await rule.apply(db as PrismaClient, new Date(), undefined);
   }
   return wheres as Record<RetentionRuleName, string>;
 }
@@ -122,3 +122,45 @@ async function zero() {
 async function none() {
   return [];
 }
+
+// V282: the sweep bypasses `afterVariantsDeleted`, so external PDF bytes can only die here.
+describe("resumeVariants sweep external files", () => {
+  it("removes the external PDF of every swept variant", async () => {
+    const { mkdir, mkdtemp, rm, stat, writeFile } = await import("node:fs/promises");
+    const { tmpdir } = await import("node:os");
+    const path = await import("node:path");
+    const { ResumeStorage } = await import("@/common/storage/resume.storage");
+
+    const root = await mkdtemp(path.join(tmpdir(), "jobpilot-retention-"));
+    try {
+      const storage = new ResumeStorage(root);
+      await mkdir(storage.externalDir, { recursive: true });
+      await writeFile(storage.externalVariantPdfPath("v-swept"), Buffer.from("%PDF-x"));
+      await writeFile(storage.externalVariantPdfPath("v-kept"), Buffer.from("%PDF-x"));
+
+      const deleted: unknown[] = [];
+      const db = {
+        resumeVariant: {
+          findMany: async () => [{ id: "v-swept" }],
+          deleteMany: async (args: unknown) => {
+            deleted.push(args);
+            return { count: 1 };
+          },
+        },
+      } as unknown as PrismaClient;
+
+      const rule = RETENTION_RULES.find((r) => r.name === "resumeVariants");
+      if (!rule) {
+        throw new Error("rule missing");
+      }
+      const result = await rule.apply(db, new Date(), storage);
+      expect(result.count).toBe(1);
+      await expect(stat(storage.externalVariantPdfPath("v-swept"))).rejects.toMatchObject({
+        code: "ENOENT",
+      });
+      expect(await stat(storage.externalVariantPdfPath("v-kept"))).toBeTruthy();
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+});

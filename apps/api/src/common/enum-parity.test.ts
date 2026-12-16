@@ -6,7 +6,7 @@ import {
 } from "@jobpilot/contracts/application";
 import { AUTH_TOKEN_KINDS, OAUTH_PROVIDERS } from "@jobpilot/contracts/auth";
 import { COVER_LETTER_SOURCES } from "@jobpilot/contracts/cover-letter";
-import { CAPTCHA_PROVIDERS, CREDENTIAL_KINDS } from "@jobpilot/contracts/credential";
+import { CREDENTIAL_KINDS } from "@jobpilot/contracts/credential";
 import { CLASSIFICATIONS, REVIEW_STATUSES } from "@jobpilot/contracts/email";
 import { ACTORS, CAP_EXEMPT_BASES, FEED_KINDS, JOB_STATUSES } from "@jobpilot/contracts/feed";
 import { JOB_LISTING_STATUSES } from "@jobpilot/contracts/job-listing";
@@ -24,6 +24,7 @@ import { PILOT_QUESTION_KINDS, PILOT_QUESTION_STATUSES } from "@jobpilot/contrac
 import { PILOT_REQUEST_SOURCES, PILOT_REQUEST_STATUSES } from "@jobpilot/contracts/pilot/request";
 import { PILOT_RUN_OUTCOMES } from "@jobpilot/contracts/pilot/run";
 import { PILOT_SUBJECT_TYPES } from "@jobpilot/contracts/pilot/tasks";
+import { VARIANT_SOURCES } from "@jobpilot/contracts/resume";
 import { ROLES } from "@jobpilot/contracts/role";
 import {
   UPWORK_INBOX_KINDS,
@@ -78,8 +79,8 @@ const CONTRACTS: Record<PrismaEnumName, readonly string[]> = {
   PilotRunOutcome: PILOT_RUN_OUTCOMES,
   PilotSubjectType: PILOT_SUBJECT_TYPES,
   SalaryCurrency: SALARY_CURRENCIES,
+  VariantSource: VARIANT_SOURCES,
   SalaryPeriod: SALARY_PERIODS,
-  CaptchaProvider: CAPTCHA_PROVIDERS,
   UpworkInboxKind: UPWORK_INBOX_KINDS,
   UpworkInboxStatus: UPWORK_INBOX_STATUSES,
   UpworkProfileStatus: UPWORK_PROFILE_STATUSES,

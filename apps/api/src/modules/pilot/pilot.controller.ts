@@ -39,7 +39,7 @@ export const pilotController = new Elysia({
     detail: {
       summary: "Update pilot settings",
       description:
-        "Patches boards, check interval and networking. Rules change through /pilot/changes; job alerts through their own route.",
+        "Patches boards, check interval, networking and resume tailoring. Rules change through /pilot/changes; job alerts through their own route.",
     },
   })
   .put("/autopilot", ({ user, body }) => pilot.setAutopilot(user.id, body.enabled), {

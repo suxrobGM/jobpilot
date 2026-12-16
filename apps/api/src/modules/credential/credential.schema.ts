@@ -1,4 +1,7 @@
-import { CAPTCHA_PROVIDERS, CREDENTIAL_KINDS } from "@jobpilot/contracts/credential";
+import { CREDENTIAL_KINDS, SERVICE_PROVIDERS } from "@jobpilot/contracts/credential";
+
+export const serviceProviderParam = z.object({ provider: z.enum(SERVICE_PROVIDERS) });
+
 import { boardRefSchema } from "@jobpilot/contracts/job-board";
 import { z } from "zod/v4";
 
@@ -9,7 +12,7 @@ export const credentialRecordSchema = z.object({
   id: z.uuid(),
   kind: z.enum(CREDENTIAL_KINDS),
   board: boardRefSchema.nullable(),
-  provider: z.enum(CAPTCHA_PROVIDERS).nullable(),
+  provider: z.enum(SERVICE_PROVIDERS).nullable(),
   email: z.string().nullable(),
   hasPassword: z.boolean(),
   hasApiKey: z.boolean(),
@@ -25,4 +28,9 @@ export const resolvedCredentialSchema = z
     password: z.string(),
     kind: z.enum(["board", "default"]),
   })
+  .nullable();
+
+/** The decrypted service key for one provider, owner-scoped — the only path that exposes it. */
+export const resolvedServiceCredentialSchema = z
+  .object({ provider: z.enum(SERVICE_PROVIDERS), apiKey: z.string() })
   .nullable();

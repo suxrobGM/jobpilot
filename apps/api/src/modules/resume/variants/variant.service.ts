@@ -2,12 +2,13 @@ import type {
   resumeVariantCreateSchema,
   resumeVariantPatchSchema,
 } from "@jobpilot/contracts/resume";
+import { VARIANT_SOURCES, type VariantSource } from "@jobpilot/contracts/resume";
 import { inject, injectable } from "@needle-di/core";
 import type { z } from "zod/v4";
 import { findOwned, notFound, unprocessable } from "@/common/errors";
 import { toInputJson } from "@/common/json";
 import { renderResumePdf } from "@/common/pdf/render";
-import { ResumeStorage } from "@/common/storage/resume.storage";
+import { ResumeStorage, slugifyForDownload, streamFile } from "@/common/storage/resume.storage";
 import { normalizeJobUrl } from "@/common/utils/url";
 import { type Prisma, PrismaClient } from "@/generated/prisma/client";
 import { readContent, toStoredContent } from "../content";
@@ -20,6 +21,15 @@ import {
   type TailorVariantBody,
   variantRewriteAuditSchema,
 } from "./variant.schema";
+
+// Enum column; the runtime narrowing stays as defense against hand-edited data.
+function asVariantSource(value: string): VariantSource {
+  return (VARIANT_SOURCES as readonly string[]).includes(value)
+    ? (value as VariantSource)
+    : "internal";
+}
+
+const MAX_EXTERNAL_PDF_BYTES = 10 * 1024 * 1024;
 
 type ResumeVariantCreateInput = z.infer<typeof resumeVariantCreateSchema>;
 type ResumeVariantPatch = z.infer<typeof resumeVariantPatchSchema>;
@@ -80,13 +90,14 @@ export class ResumeVariantService {
     ...ids: string[]
   ): Promise<void> {
     await this.storage.deleteGeneratedVariantFiles(...ids);
+    await this.storage.deleteExternalVariantFiles(...ids);
     publishResumeEvent(userId, { type: "variant.deleted", resumeId, variantIds: ids });
   }
 
   async listVariants(userId: string, resumeId: string) {
     await this.resumes.findOwned(userId, resumeId);
 
-    return this.prisma.resumeVariant.findMany({
+    const rows = await this.prisma.resumeVariant.findMany({
       where: { resumeId },
       orderBy: { updatedAt: "desc" },
       select: {
@@ -95,10 +106,12 @@ export class ResumeVariantService {
         label: true,
         jobUrl: true,
         applicationId: true,
+        source: true,
         createdAt: true,
         updatedAt: true,
       },
     });
+    return rows.map((row) => ({ ...row, source: asVariantSource(row.source) }));
   }
 
   async createVariant(userId: string, resumeId: string, body: ResumeVariantCreateInput) {
@@ -152,14 +165,21 @@ export class ResumeVariantService {
       changeNotes: variant.changeNotes,
       rewrites:
         variant.rewrites === null ? null : variantRewriteAuditSchema.parse(variant.rewrites),
+      source: asVariantSource(variant.source),
       createdAt: variant.createdAt,
       updatedAt: variant.updatedAt,
     };
   }
 
   async updateVariant(userId: string, id: string, body: ResumeVariantPatch) {
-    await this.findVariant(userId, id);
+    const variant = await this.findVariant(userId, id);
     await this.assertApplicationOwned(userId, body.applicationId);
+
+    // External variants serve stored PDF bytes verbatim; editing content would silently diverge
+    // the editor view from the bytes that actually land in forms.
+    if (body.content !== undefined && variant.source === "external") {
+      throw unprocessable("Cannot edit content of an externally-mirrored variant");
+    }
 
     await this.prisma.resumeVariant.update({
       where: { id },
@@ -221,8 +241,44 @@ export class ResumeVariantService {
     return { deletedCount: result.count };
   }
 
+  /**
+   * Stores externally-produced PDF bytes as the variant's served document. The cloud can never
+   * re-render them (C55), so they live outside the cache sweep and the upload is a user-data write.
+   */
+  async uploadVariantPdf(userId: string, id: string, bytes: Buffer) {
+    const variant = await this.findVariant(userId, id);
+    if (variant.source !== "external") {
+      throw unprocessable("PDF upload is only valid for externally-mirrored variants");
+    }
+    if (bytes.length > MAX_EXTERNAL_PDF_BYTES) {
+      throw unprocessable("PDF exceeds the 10MB limit");
+    }
+    if (!bytes.subarray(0, 5).equals(Buffer.from("%PDF-"))) {
+      throw unprocessable("Uploaded bytes are not a PDF document");
+    }
+    await this.storage.saveExternalVariantPdf(id, bytes);
+    // The bump cache-busts `variantPdfUrl`'s `?v=` — a stable key would serve browser-stale bytes.
+    await this.prisma.resumeVariant.update({ where: { id }, data: { updatedAt: new Date() } });
+    return { id };
+  }
+
   async renderVariantPdf(userId: string, id: string) {
     const variant = await this.findVariant(userId, id);
+    if (variant.source === "external") {
+      const filePath = this.storage.externalVariantPdfPath(id);
+      try {
+        return await streamFile(
+          filePath,
+          "application/pdf",
+          `${slugifyForDownload(variant.label)}.pdf`,
+        );
+      } catch (e) {
+        if ((e as NodeJS.ErrnoException).code === "ENOENT") {
+          throw notFound("External PDF bytes were never uploaded for this variant");
+        }
+        throw e;
+      }
+    }
     return this.storage.serveCachedPdf(
       this.storage.generatedVariantPath(variant.id, variant.updatedAt.getTime()),
       () => renderResumePdf(readContent(variant.content)),

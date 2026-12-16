@@ -84,10 +84,13 @@ interface CachePruneOptions {
 export class ResumeStorage {
   private readonly resumesDir: string;
   private readonly generatedDir: string;
+  // Outside the prune sweep by construction: the cloud cannot re-render these bytes (C55).
+  readonly externalDir: string;
 
   constructor(root: string = inject(STORAGE_ROOT)) {
     this.resumesDir = path.join(root, "resumes");
     this.generatedDir = path.join(root, "resumes-generated");
+    this.externalDir = path.join(root, "resumes-external");
   }
 
   resumePath(filename: string): string {
@@ -100,6 +103,24 @@ export class ResumeStorage {
 
   generatedVariantPath(variantId: string, createdAtMs: number): string {
     return path.join(this.generatedDir, `${variantPrefix(variantId)}${createdAtMs}.pdf`);
+  }
+
+  /** Stable key — never updatedAt-derived, so a re-upload overwrites rather than orphaning. */
+  externalVariantPdfPath(variantId: string): string {
+    return path.join(this.externalDir, `variant-${variantId}.pdf`);
+  }
+
+  /** Atomic write: a concurrent download never streams half the new bytes. */
+  async saveExternalVariantPdf(variantId: string, bytes: Buffer): Promise<void> {
+    await mkdir(this.externalDir, { recursive: true });
+    const target = this.externalVariantPdfPath(variantId);
+    const tempPath = `${target}.tmp-${crypto.randomUUID()}`;
+    await writeFile(tempPath, bytes);
+    await rename(tempPath, target);
+  }
+
+  async deleteExternalVariantFiles(...variantIds: string[]): Promise<void> {
+    await Promise.all(variantIds.map((id) => tryUnlink(this.externalVariantPdfPath(id))));
   }
 
   async deleteResumeFile(filename: string): Promise<void> {
@@ -121,6 +142,9 @@ export class ResumeStorage {
     await Promise.all([
       ...sourceFiles.map((filename) => this.deleteResumeFile(filename)),
       unlinkMatching(this.generatedDir, generatedPrefixes, ".pdf"),
+      ...resumes.flatMap((r) =>
+        r.variants.map((v) => tryUnlink(this.externalVariantPdfPath(v.id))),
+      ),
     ]);
   }
 

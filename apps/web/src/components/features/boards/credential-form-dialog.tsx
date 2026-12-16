@@ -2,10 +2,10 @@
 
 import type { ReactElement } from "react";
 import {
-  CAPTCHA_PROVIDERS,
-  type CaptchaProvider,
   type CredentialInput,
   credentialSchema,
+  SERVICE_PROVIDERS,
+  type ServiceProvider,
 } from "@jobpilot/contracts/credential";
 import { ToggleButton, ToggleButtonGroup } from "@mui/material";
 import { useSelector } from "@tanstack/react-form";
@@ -21,12 +21,13 @@ interface CredentialFormDialogProps {
   onClose: () => void;
 }
 
-export const PROVIDER_LABELS: Record<CaptchaProvider, string> = {
+export const PROVIDER_LABELS: Record<ServiceProvider, string> = {
   two_captcha: "2Captcha",
   capsolver: "CapSolver",
+  "external-resume-backend": "External resume backend",
 };
 
-const PROVIDER_ITEMS = CAPTCHA_PROVIDERS.map((p) => ({ value: p, label: PROVIDER_LABELS[p] }));
+const PROVIDER_ITEMS = SERVICE_PROVIDERS.map((p) => ({ value: p, label: PROVIDER_LABELS[p] }));
 
 /** Board logins are added per board, from the Job boards card. */
 const KINDS = ["default", "service"] as const;
@@ -34,7 +35,7 @@ type Kind = (typeof KINDS)[number];
 
 const KIND_LABELS: Record<Kind, string> = {
   default: "Default login",
-  service: "Captcha service",
+  service: "Service API key",
 };
 
 /** One flat shape for every kind, so switching kinds keeps the form's fields stable. */
@@ -42,7 +43,7 @@ interface CredentialFormValues {
   kind: Kind;
   email: string;
   password: string;
-  provider: CaptchaProvider;
+  provider: ServiceProvider;
   apiKey: string;
 }
 
@@ -50,7 +51,7 @@ const DEFAULTS: CredentialFormValues = {
   kind: "default",
   email: "",
   password: "",
-  provider: CAPTCHA_PROVIDERS[0],
+  provider: SERVICE_PROVIDERS[0],
   apiKey: "",
 };
 
@@ -68,7 +69,7 @@ const formSchema = z
     kind: z.enum(KINDS),
     email: z.string(),
     password: z.string(),
-    provider: z.enum(CAPTCHA_PROVIDERS),
+    provider: z.enum(SERVICE_PROVIDERS),
     apiKey: z.string(),
   })
   .superRefine((values, ctx) => {
@@ -94,6 +95,7 @@ export function CredentialFormDialog(props: CredentialFormDialogProps): ReactEle
     },
   });
   const kind = useSelector(form.store, (s) => s.values.kind);
+  const provider = useSelector(form.store, (s) => s.values.provider);
 
   // Reset so reopening starts clean instead of showing stale input.
   const handleClose = (): void => {
@@ -138,7 +140,11 @@ export function CredentialFormDialog(props: CredentialFormDialogProps): ReactEle
               <field.TextField
                 label="API key"
                 type="password"
-                helperText="Used by the solve-captcha skill to solve image challenges"
+                helperText={
+                  provider === "external-resume-backend"
+                    ? "Used by the agent to reach your external resume backend"
+                    : "Used by the solve-captcha skill to solve image challenges"
+                }
               />
             )}
           </form.AppField>

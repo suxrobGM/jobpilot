@@ -1,4 +1,8 @@
-import { PROTECTED_VARIANT_LABELS, resumeDataSchema } from "@jobpilot/contracts/resume";
+import {
+  PROTECTED_VARIANT_LABELS,
+  resumeDataSchema,
+  VARIANT_SOURCES,
+} from "@jobpilot/contracts/resume";
 import { z } from "zod/v4";
 import type { Prisma } from "@/generated/prisma/client";
 
@@ -67,6 +71,7 @@ export const variantSummarySchema = z.object({
   label: z.string(),
   jobUrl: z.string().nullable(),
   applicationId: z.uuid().nullable(),
+  source: z.enum(VARIANT_SOURCES),
   createdAt: z.date(),
   updatedAt: z.date(),
 });
@@ -83,6 +88,7 @@ export const variantDetailSchema = z.object({
   content: resumeDataSchema,
   changeNotes: z.string().nullable(),
   rewrites: variantRewriteAuditSchema.nullable(),
+  source: z.enum(VARIANT_SOURCES),
   createdAt: z.date(),
   updatedAt: z.date(),
 });

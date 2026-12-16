@@ -21,9 +21,22 @@ const networkingFormSchema = z
     path: ["dailyCap"],
   });
 
+const resumeTailoringFormSchema = z
+  .object({
+    mode: z.enum(["off", "internal", "external"]),
+    externalBackendUrl: z.string().refine((v) => v === "" || /^https?:\/\//.test(v), {
+      message: "Must be an absolute http(s) URL",
+    }),
+  })
+  .refine((value) => value.mode !== "external" || value.externalBackendUrl !== "", {
+    message: "Required in external mode",
+    path: ["externalBackendUrl"],
+  });
+
 export const settingsFormSchema = z.object({
   checkIntervalMinutes: z.number().int().min(5),
   networking: networkingFormSchema,
+  resumeTailoring: resumeTailoringFormSchema,
 });
 
 export type SettingsFormValues = z.infer<typeof settingsFormSchema>;
@@ -32,12 +45,17 @@ export type SettingsFormValues = z.infer<typeof settingsFormSchema>;
 export const SETTINGS_FORM_DEFAULTS: SettingsFormValues = {
   checkIntervalMinutes: 30,
   networking: pilotNetworkingSchema.parse({}),
+  resumeTailoring: { mode: "internal", externalBackendUrl: "" },
 };
 
 export function toSettings(value: SettingsFormValues): UpdatePilotSettingsInput {
   return {
     checkIntervalMinutes: value.checkIntervalMinutes,
     networking: value.networking,
+    resumeTailoring: {
+      mode: value.resumeTailoring.mode,
+      externalBackendUrl: value.resumeTailoring.externalBackendUrl || undefined,
+    },
   };
 }
 
@@ -46,5 +64,9 @@ export function toFormValues(state: PilotState): SettingsFormValues {
   return {
     checkIntervalMinutes: c.checkIntervalMinutes,
     networking: { ...c.networking },
+    resumeTailoring: {
+      mode: c.resumeTailoring.mode,
+      externalBackendUrl: c.resumeTailoring.externalBackendUrl ?? "",
+    },
   };
 }
