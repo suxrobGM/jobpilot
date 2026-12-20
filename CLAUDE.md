@@ -37,8 +37,15 @@ skills) also sends `x-jobpilot-version`; the API answers 426 below `MIN_AGENT_VE
 | `knip` | Dead files, exports, and dependencies. |
 | `verify` | The CI gate: `ci`, `knip`, API and web typechecks, `test`. |
 
-A local PostgreSQL and the tunnel both use port 5433. Check `docker ps` or `lsof -i :5433`
-before assuming which one `DATABASE_URL` hits.
+For local sign-in, use `http://localhost:4100`, not `127.0.0.1`; the default CORS
+allowlist and session cookie depend on the hostname. On machines that freeze at
+startup, [start API and web separately](docs/development.md#start-services-one-at-a-time)
+and leave the terminal host off until the agent is needed. For CPU or PTY errors,
+see [Linux terminal troubleshooting](apps/terminal/README.md#linux-startup-troubleshooting).
+
+Check what's listening on `5432` and `5433` before assuming which database
+`DATABASE_URL` hits. The SSH tunnel defaults to `5433`; it isn't needed when
+using an existing local PostgreSQL instance.
 
 Never run `biome check --write --unsafe`. It rewrites `cookie[KEY]!.set(…)` to `?.set(…)` and
 drops auth cookie writes.

@@ -3,6 +3,43 @@
 A local .NET process that runs one Claude Code or Codex PTY for the web app and drives the pilot
 loop. It holds no cloud state.
 
+## Linux startup troubleshooting
+
+If the dashboard can't connect, first run `curl -fsS http://localhost:4102/healthz`.
+A healthy host can still fail to start a provider session. In that case, check
+its logs and confirm `claude --version` or `codex --version` works on the host's
+`PATH`. The dashboard's generic install hint also appears for PTY failures; it
+doesn't necessarily mean the CLI is missing.
+
+- **`CPU ISA level is lower than required`:** The native executable may require
+  `x86-64-v3`, which older x86-64 CPUs don't support. Check the executable with
+  `readelf -n ~/.jobpilot/jobpilot`. Reinstalling the same binary won't help.
+  Run a managed build from the checkout instead.
+- **`You must set enviroment: DOTNET_EnableWriteXorExecute=0`:** Start the
+  managed host with `DOTNET_EnableWriteXorExecute=0` in its environment before
+  .NET starts. Scope it to the host launch; don't set it globally or in the
+  provider's settings.
+
+### Run an isolated managed host
+
+Use the .NET 10 SDK (`dotnet --list-sdks`). Before launching, check whether a
+host already owns port `4102`. Restarting it ends any active session, and
+reusing its saved `pilot.json` can resume queued work. For troubleshooting,
+use a fresh directory so the existing installation and pairing are untouched.
+Run this from the repo root once `4102` is free:
+
+```bash
+run_dir=$(mktemp -d /tmp/jobpilot-dev-terminal.XXXXXX)
+ln -s "$PWD/plugin" "$run_dir/plugin"
+dotnet build apps/terminal/JobPilot.Terminal.csproj -p:PublishAot=false -m:1 -o "$run_dir/host" &&
+  DOTNET_EnableWriteXorExecute=0 dotnet "$run_dir/host/jobpilot.dll"
+```
+
+From another shell, check `curl -fsS http://localhost:4102/healthz`. The managed
+host starts unpaired and does not auto-update the installed release. Connect it
+from [http://localhost:4100](http://localhost:4100) when you're ready for the
+agent to run. Stop this foreground host with Ctrl+C.
+
 ## Layout
 
 One folder per feature; namespaces match folders.

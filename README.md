@@ -81,7 +81,9 @@ Setup is the only command you type. Everything else starts from the website.
 Run setup again any time to update or repair the install.
 
 The [getting started guide](https://jobpilot.suxrobgm.net/docs/getting-started)
-covers each step.
+covers each step. If the Linux terminal host reports **CPU ISA level is lower
+than required** or a `DOTNET_EnableWriteXorExecute` error, see
+[Linux terminal troubleshooting](apps/terminal/README.md#linux-startup-troubleshooting).
 
 <details>
 <summary><b>Install the terminal host without the plugin</b></summary>

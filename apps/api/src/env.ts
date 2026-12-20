@@ -4,6 +4,7 @@ import { z } from "zod/v4";
 const EnvSchema = z.object({
   NODE_ENV: z.enum(["development", "production", "test"]).default("development"),
   PORT: z.coerce.number().default(4101),
+  BIND_HOST: z.string().min(1).optional(),
 
   DATABASE_URL: z.string().min(1),
 

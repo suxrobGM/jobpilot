@@ -116,7 +116,7 @@ const app = new Elysia()
       .use(adminBoardController)
       .use(adminJobListingController),
   )
-  .listen(env.PORT);
+  .listen({ port: env.PORT, hostname: env.BIND_HOST });
 
 logger.info(`JobPilot API running at http://localhost:${app.server?.port}`);
 if (env.NODE_ENV === "development") {

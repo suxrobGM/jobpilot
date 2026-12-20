@@ -9,16 +9,77 @@ Technical reference for contributors. For a plain-language overview, read
 git clone https://github.com/suxrobgm/jobpilot.git
 cd jobpilot
 bun install
-bun run db:setup # generates the Prisma client, runs migrations, seeds default data
-bun run dev      # web :4100 + api :4101 + terminal :4102
 ```
 
-The repo doesn't start a database for you. Before running `db:setup`, set
-`DATABASE_URL` in [apps/api/.env](../apps/api/.env) to a PostgreSQL instance
-you can reach. That can be one you run yourself, or the remote database
-through the SSH tunnel described below.
+The repo doesn't start a database for you. Use the [API](../apps/api/.env.example)
+and [web](../apps/web/.env.example) examples to configure `apps/api/.env` and
+`apps/web/.env.local`. Set `DATABASE_URL` to a reachable PostgreSQL instance.
+If you already run PostgreSQL locally (often on `5432`), you don't need Docker
+or an SSH tunnel. Check what's listening before assuming the example's `5433`
+points at the right database. When preparing a dev database, `bun run db:setup`
+generates the Prisma client, applies migrations, and seeds default data. It isn't
+required on every restart.
 
-Then open `http://localhost:4100` and open the agent drawer.
+Run `bun run dev` to start all three apps together, or start them separately as
+shown below. Open [http://localhost:4100](http://localhost:4100), not
+`http://127.0.0.1:4100`. With the default configuration, the API only allows the
+`http://localhost:4100` origin for credentialed browser requests, and the terminal
+host also allows that origin. `127.0.0.1` can serve the page but still show
+**Failed to fetch** on login. Keep the web and API URLs on `localhost` so they
+share the session cookie's host.
+
+### Start services one at a time
+
+On a machine that freezes during startup, start only what you need. Run each
+service in a separate shell from the repo root and check it before starting the
+next one:
+
+1. **API:** `bun run dev:api`, then `curl -fsS http://localhost:4101/api/health`.
+2. **Web:** `bun run dev:web`, then open `http://localhost:4100`. Next.js compiles
+   routes on first access; a listening port doesn't mean the first page has
+   finished compiling. If the page times out but the log still shows compilation,
+   give it time before restarting.
+3. **Terminal host:** Only needed for the agent, not for signing in. Run
+   `bun run dev:terminal`, then `curl -fsS http://localhost:4102/healthz`.
+   For Linux CPU or PTY startup errors, see
+   [Linux terminal troubleshooting](../apps/terminal/README.md#linux-startup-troubleshooting).
+
+Stop a foreground service with Ctrl+C in its shell. On Linux with systemd, you
+can also run an individual service with resource limits. For example, start the
+API in a transient user service instead of starting it in the foreground:
+
+```bash
+systemd-run --user --collect --unit=jobpilot-dev-api --working-directory="$PWD" \
+  --property=CPUQuota=100% --property=MemoryMax=768M --property=MemorySwapMax=256M \
+  --setenv="PATH=$PATH" --setenv=BIND_HOST=127.0.0.1 "$(command -v bun)" run dev:api
+journalctl --user -u jobpilot-dev-api -f
+# Stop the service when done (Ctrl+C above only stops following the log):
+systemctl --user stop jobpilot-dev-api
+```
+
+`CPUQuota=100%` means one logical CPU's worth of time. `MemoryMax` is a hard
+limit, not the app's normal usage. Don't reuse the API's limit for the web
+compiler or agent; they can need more memory.
+
+On Linux, check what is already running and whether the machine is short on RAM
+or waiting on disk before retrying a startup:
+
+```bash
+ss -ltnp '( sport = :4100 or sport = :4101 or sport = :4102 or sport = :5432 or sport = :5433 )'
+free -h
+swapon --show
+df -h .
+vmstat 1 5
+journalctl -b -u systemd-oomd --no-pager
+```
+
+Use the **available** RAM column in `free`. In `vmstat`, skip the first sample and
+look at `wa` (I/O wait) alongside CPU use. A busy disk or an indexer competing
+with swap can make the desktop feel frozen without maxing out the CPU. The
+`systemd-oomd` journal can confirm a memory-pressure kill; use `-b -1` instead of
+`-b` if the machine rebooted. Wait for heavy background disk work to settle
+before retrying. Don't stop an existing database or other service just to free
+a port without checking what uses it.
 
 ### Remote database over SSH
 
