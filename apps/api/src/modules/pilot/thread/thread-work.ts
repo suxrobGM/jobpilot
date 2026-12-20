@@ -38,7 +38,8 @@ export type ThreadJobs = Map<string, ThreadJob>;
 /** Only the run the application landed in applied; an earlier skip of the same job didn't. */
 function appliedDuring(run: ThreadRunRow, found: ThreadJob | undefined): boolean {
   const appliedAt = found?.appliedAt;
-  if (run.taskType !== "job.apply" || found?.job.status !== "applied" || !appliedAt) {
+  const applicationRun = run.taskType === "job.apply" || run.taskType === "question.answered";
+  if (!applicationRun || found?.job.status !== "applied" || !appliedAt) {
     return false;
   }
   const finishedAt = run.finishedAt ?? appliedAt;

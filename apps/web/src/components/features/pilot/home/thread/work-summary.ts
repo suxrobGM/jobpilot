@@ -9,7 +9,7 @@ import { humanizeIsoInText, plural } from "@/utils/format";
 export type WorkItem = Extract<PilotThreadItem, { type: "work" }>;
 
 /** Folded into the tally line, or already shown as the pilot's chat message. */
-const FOLDED_TASK_TYPES = new Set(["search.discover", "feed.score", "chat.reply"]);
+const FOLDED_TASK_TYPES = new Set(["feed.score", "chat.reply"]);
 
 export function shownRuns(item: WorkItem): PilotThreadRun[] {
   return item.runs.filter((run) => !FOLDED_TASK_TYPES.has(run.taskType));
@@ -50,6 +50,9 @@ export function workSummary(item: WorkItem): string {
   if (runs.length === 0) {
     return item.searchTally ? `${tallyLine(item.searchTally)}.` : "Checked in, nothing to do.";
   }
+  if (runs.length === 1 && !isApplied(runs[0])) {
+    return humanizeIsoInText(runs[0].summary);
+  }
   const sentences: string[] = [];
   const applied = runs.filter(isApplied);
   if (applied.length > 0) {
@@ -62,9 +65,6 @@ export function workSummary(item: WorkItem): string {
   }
   if (sentences.length > 0) {
     return sentences.join(" ");
-  }
-  if (runs.length === 1) {
-    return humanizeIsoInText(runs[0].summary);
   }
   return `Finished ${plural(runs.length, "task")}.`;
 }

@@ -31,8 +31,8 @@ Read once: `GET /api/user` (`requiresSponsorship`, `willingToRelocate`, `preferr
 
 ## Browser
 
-- The caller owns tab 0. Open one tab and reuse it for every row. Before returning, close every tab
-  but 0 and select it.
+- Open one tab and reuse it for every row. Close only that tab and return to the previously active
+  tab.
 - Close cookie banners and modals first; `browser_wait_for` after each navigation.
 - Snapshot the posting body by `ref`, never the whole page; one snapshot per page change. Over
   ~12 KB: narrow further.

@@ -3,7 +3,7 @@ using System.Text.Json;
 namespace JobPilot.Terminal.Pilot.Telemetry;
 
 /// <summary>One tool call as both CLIs report it: the bare tool name and its arguments.</summary>
-public sealed record ToolCall(string Name, JsonElement? Arguments);
+public sealed record ToolCall(string Name, JsonElement? Arguments, bool Failed);
 
 /// <summary>
 /// Turns a tool call into a short readable step. Labels only: never typed values, page text, query
@@ -17,6 +17,9 @@ public static class StepLabels
     public static ToolCall? ToolCallIn(Dictionary<string, JsonElement> attributes)
     {
         var name = OtlpLogs.Text(attributes, "event.name");
+        var failed = attributes.TryGetValue("success", out var success) &&
+            ((success.TryGetProperty("boolValue", out var flag) && flag.ValueKind == JsonValueKind.False) ||
+            string.Equals(OtlpLogs.Text(attributes, "success"), "false", StringComparison.OrdinalIgnoreCase));
         if (name is "tool_result" or "claude_code.tool_result")
         {
             var tool = OtlpLogs.Text(attributes, "tool_name");
@@ -25,13 +28,13 @@ public static class StepLabels
                 tool = Property(Parse(OtlpLogs.Text(attributes, "tool_parameters")), "mcp_tool_name");
             }
 
-            return tool is null ? null : new ToolCall(tool, Parse(OtlpLogs.Text(attributes, "tool_input")));
+            return tool is null ? null : new ToolCall(BareName(tool), Parse(OtlpLogs.Text(attributes, "tool_input")), failed);
         }
 
         // Codex's code-mode `exec` wraps calls that each report on their own.
         if (name == "codex.tool_result" && OtlpLogs.Text(attributes, "tool_name") is { } codexTool and not "exec")
         {
-            return new ToolCall(BareName(codexTool), Parse(OtlpLogs.Text(attributes, "arguments")));
+            return new ToolCall(BareName(codexTool), Parse(OtlpLogs.Text(attributes, "arguments")), failed);
         }
 
         return null;
@@ -40,7 +43,7 @@ public static class StepLabels
     public static string? Label(ToolCall call)
     {
         var args = call.Arguments;
-        return call.Name switch
+        var label = call.Name switch
         {
             "Bash" or "exec_command" or "shell" or "shell_command" or "local_shell" => CommandLabels.For(args),
             "Agent" or "Task" => Started(Property(args, "subagent_type")),
@@ -55,26 +58,32 @@ public static class StepLabels
             _ when call.Name.StartsWith("browser_", StringComparison.Ordinal) => BrowserLabel(call.Name, args),
             _ => null,
         };
+        return call.Failed && label is not null ? $"Failed: {label}" : label;
     }
 
     private static string BrowserLabel(string tool, JsonElement? args)
     {
-        var target = Shorten(Property(args, "element")) ?? "an element";
         return tool switch
         {
-            "browser_navigate" => Page(Property(args, "url")) is { } page ? $"Opened {page}" : "Opened a page",
-            "browser_click" => $"Clicked {target}",
+            "browser_navigate" => OpenedPage(args),
+            "browser_click" => Clicked(args),
             "browser_fill_form" => FilledLabel(Count(args, "fields")),
-            "browser_type" => $"Typed into {target}",
-            "browser_select_option" => $"Picked an option in {target}",
-            "browser_hover" => $"Hovered {target}",
-            "browser_press_key" => Shorten(Property(args, "key")) is { } key ? $"Pressed {key}" : "Pressed a key",
+            "browser_type" => "Typed into a field",
+            "browser_select_option" => "Picked a form option",
+            "browser_hover" => "Hovered on the page",
+            "browser_press_key" => "Pressed a key",
             "browser_file_upload" => "Uploaded a file",
             "browser_snapshot" => "Read the page",
             "browser_take_screenshot" => "Took a screenshot",
             "browser_wait_for" => "Waited on the page",
             "browser_navigate_back" => "Went back",
-            "browser_tabs" => "Switched tabs",
+            "browser_tabs" => Property(args, "action") switch
+            {
+                "new" => OpenedPage(args, "Opened a tab"),
+                "list" => "Listed browser tabs",
+                "close" => "Closed a tab",
+                _ => "Switched tabs",
+            },
             "browser_handle_dialog" => "Answered a dialog",
             "browser_evaluate" or "browser_run_code" or "browser_run_code_unsafe" => "Ran a script on the page",
             "browser_close" => "Closed the browser",
@@ -91,19 +100,29 @@ public static class StepLabels
 
     private static string Started(string? agent) => Shorten(agent) is { } name ? $"Started {name}" : "Started a helper";
 
-    /// <summary>Host and path only: a query string can carry tokens or search terms.</summary>
-    private static string? Page(string? url)
+    private static string Clicked(JsonElement? args) => Property(args, "element")?.Trim().ToLowerInvariant() switch
     {
-        if (!Uri.TryCreate(url, UriKind.Absolute, out var uri))
+        "apply" or "apply now" => "Clicked Apply",
+        "continue" or "next" => "Advanced to the next step",
+        "next page" => "Opened the next results page",
+        "submit" or "submit application" => "Clicked Submit",
+        _ => "Clicked on the page",
+    };
+
+    // Both paths and queries can carry tokens or user data.
+    private static string OpenedPage(JsonElement? args, string unknown = "Opened a page") =>
+        Shorten(Host(Property(args, "url"))) is { } host ? $"Opened {host}" : unknown;
+
+    private static string? Host(string? url)
+    {
+        if (!Uri.TryCreate(url, UriKind.Absolute, out var uri) || uri.Scheme is not ("http" or "https"))
         {
             return null;
         }
 
-        var host = uri.Host.StartsWith("www.", StringComparison.Ordinal) ? uri.Host[4..] : uri.Host;
-        return Shorten(host + uri.AbsolutePath.TrimEnd('/'), 80);
+        var host = uri.IdnHost;
+        return host.StartsWith("www.", StringComparison.Ordinal) ? host[4..] : host;
     }
-
-    private static string? Host(string? url) => Uri.TryCreate(url, UriKind.Absolute, out var uri) ? uri.Host : null;
 
     private static string? Shorten(string? text, int max = MaxTarget)
     {

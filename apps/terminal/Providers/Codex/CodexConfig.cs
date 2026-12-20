@@ -2,6 +2,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization.Metadata;
 using System.Text.RegularExpressions;
 using JobPilot.Terminal.Hosting;
+using JobPilot.Terminal.Sessions;
 
 namespace JobPilot.Terminal.Providers.Codex;
 
@@ -85,6 +86,10 @@ internal static partial class CodexConfig
         }
 
         overrides.Add($"mcp_servers.{name}.startup_timeout_sec={McpStartupTimeoutSeconds}");
+        if (name == "playwright")
+        {
+            overrides.Add($"mcp_servers.{name}.env_vars=[{Toml.String(SessionEnvironment.PlaywrightHeadless)}]");
+        }
         return overrides;
     }
 

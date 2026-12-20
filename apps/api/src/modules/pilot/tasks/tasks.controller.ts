@@ -6,12 +6,11 @@ import { RATE_LIMITS, rateLimit } from "@/common/rate-limit";
 import { TaskListService } from "./task-list.service";
 
 const taskList = container.get(TaskListService);
-const limitTaskList = rateLimit(RATE_LIMITS.pilotTasks);
 
 export const pilotTasksController = new Elysia({ prefix: "/pilot", detail: { tags: ["Pilot"] } })
   .use(authGuard)
   .get("/tasks", ({ user }) => taskList.getCurrent(user.id), {
-    beforeHandle: limitTaskList,
+    beforeHandle: rateLimit(RATE_LIMITS.pilotTasks),
     response: currentTaskListSchema,
     detail: {
       summary: "Get the current task list",
@@ -19,7 +18,7 @@ export const pilotTasksController = new Elysia({ prefix: "/pilot", detail: { tag
     },
   })
   .post("/tasks/refresh", ({ user }) => taskList.refresh(user.id), {
-    beforeHandle: limitTaskList,
+    beforeHandle: rateLimit(RATE_LIMITS.pilotTasks),
     response: taskListSchema,
     detail: {
       summary: "Refresh the task list",

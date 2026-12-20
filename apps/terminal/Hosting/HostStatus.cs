@@ -30,6 +30,8 @@ public sealed record StatusResponse
     public bool CanUpdate { get; init; }
 
     public required PilotStatus Pilot { get; init; }
+
+    public required BrowserModeStatus Browser { get; init; }
 }
 
 public sealed class HostStatus(TerminalSession session, HostInstall install, UrlScheme scheme, PilotLoop pilot)
@@ -45,5 +47,6 @@ public sealed class HostStatus(TerminalSession session, HostInstall install, Url
         CanRelaunch = scheme.IsRegistered,
         CanUpdate = install.CanUpdate,
         Pilot = pilot.GetStatus(),
+        Browser = session.GetBrowserMode(),
     };
 }

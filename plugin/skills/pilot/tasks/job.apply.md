@@ -3,7 +3,13 @@
 Payload `{feedId, jobKey, jobTitle, url, board, brief, resumeId?, matchScore, warmContacts?}`.
 
 Delegate one `job-applier` run with `feedId`, `jobKey`, `url`, `board`, `brief`, `resumeId`,
-`userAsked` (the run's `askedInChat`) and `runId:$RUN_ID`. Record its outcome:
+`userAsked` (the run's `askedInChat`) and `runId:$RUN_ID`. Tell the worker to distinguish Next or
+Continue from final submission, click Submit only once, and return `applied` only with explicit
+confirmation from the site. If the result is unclear, return `failed` with `Submission unconfirmed;
+check the employer site before retrying`. Include `$JOBPILOT_SKILLS_ROOT/_shared/browser-run-controls.md`
+with the handoff. The worker follows its checkpoints and uses human verification, not the
+`solve-captcha` skill, whenever a CAPTCHA blocks the posting, a form step, or the confirmation.
+It continues automatically if the site confirms that verification cleared. Record its outcome:
 
 - `applied`, `failed`, `skipped`: `POST /api/feeds/$FEED_ID/jobs/$JOB_KEY/result` as in
   `../../_shared/feed-flow.md` ("Job writes"), passing the worker's `resumeId` and
@@ -32,5 +38,5 @@ jobpilot-api PATCH /api/feeds/$FEED_ID/jobs/$JOB_KEY --data '{"status":"needs_us
 A `two_factor` question expires after about 5 minutes and the server skips the parked job; do
 nothing more.
 
-Summary: "Applied to <title> at <company> - score 87." / "Parked <company> application - needs your
-salary answer."
+Summary: "Applied to <title> at <company> - score 87." / "Paused <company> application before
+submission - needs your salary answer." / "Couldn't apply to <company>: <worker's failReason>."

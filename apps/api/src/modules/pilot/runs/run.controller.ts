@@ -11,6 +11,7 @@ import {
 } from "@jobpilot/contracts/pilot";
 import { idParam } from "@jobpilot/contracts/shared";
 import { Elysia } from "elysia";
+import { z } from "zod/v4";
 import { container } from "@/common/di/container";
 import { authGuard } from "@/common/middleware";
 import { RATE_LIMITS, rateLimit } from "@/common/rate-limit";
@@ -23,6 +24,10 @@ const runs = container.get(RunService);
 const runList = container.get(RunListService);
 const steps = container.get(StepService);
 const limitRun = rateLimit(RATE_LIMITS.pilotRun);
+const controlSchema = z.object({
+  state: z.enum(["running", "pausing", "paused", "stopping"]),
+  epoch: z.uuid(),
+});
 
 export const pilotRunsController = new Elysia({
   prefix: "/pilot/runs",
@@ -93,6 +98,28 @@ export const pilotRunsController = new Elysia({
       description:
         "Asks the host working the run to stop it. Rejects with 409 once the run is finished.",
     },
+  })
+  .get("/:id/control", ({ user, params }) => runs.getControl(user.id, params.id), {
+    params: idParam,
+    response: controlSchema,
+    detail: { summary: "Read an active run's pause state" },
+  })
+  .put(
+    "/:id/control",
+    ({ user, params, body }) => runs.setPaused(user.id, params.id, body.paused),
+    {
+      params: idParam,
+      body: z.object({ paused: z.boolean() }),
+      beforeHandle: rateLimit(RATE_LIMITS.pilotRun),
+      response: controlSchema,
+      detail: { summary: "Request a pause at the next checkpoint, or resume a run" },
+    },
+  )
+  .post("/:id/checkpoint", ({ user, params }) => runs.checkpoint(user.id, params.id), {
+    params: idParam,
+    beforeHandle: rateLimit(RATE_LIMITS.pilotSteps),
+    response: controlSchema,
+    detail: { summary: "Let the worker acknowledge a pause before its next action" },
   })
   .post("/:id/steer", ({ user, params, body }) => runs.steer(user.id, params.id, body.text), {
     params: idParam,

@@ -16,6 +16,7 @@ import { AgentInstallCard } from "./agent-install-card";
 import { AgentOfflineCard } from "./agent-offline-card";
 import { AgentOrb } from "./agent-orb";
 import { AgentRemoteCard } from "./agent-remote-card";
+import { BrowserModeControl } from "./browser-mode-control";
 import { SetupOnComputerCard } from "./setup-on-computer-card";
 import { TerminalPanel } from "./terminal-panel";
 import { PendingRestartCard } from "./update/pending-restart-card";
@@ -81,7 +82,7 @@ export function AgentPanel(): ReactElement {
           onChange={(_event, tab: AgentDrawerTab) => setDrawerTab(tab)}
           sx={{ flex: 1, minHeight: 0 }}
         >
-          <Tab value="steps" label="Steps" />
+          <Tab value="steps" label="Activity" />
           <Tab value="terminal" label="Terminal" />
         </Tabs>
         {drawerTab === "terminal" && health === "reachable" && (
@@ -130,7 +131,19 @@ export function AgentPanel(): ReactElement {
           </>
         )}
       </Stack>
-      {drawerTab === "steps" && <RunSteps />}
+      {drawerTab === "steps" && (
+        <>
+          {health === "reachable" && status?.browser && (
+            <BrowserModeControl browser={status.browser} />
+          )}
+          {health === "reachable" && !status?.browser && (
+            <Typography variant="body2Muted" sx={{ px: 2, pt: 1 }}>
+              Update your local JobPilot agent to switch browser modes.
+            </Typography>
+          )}
+          <RunSteps />
+        </>
+      )}
 
       {/* Hidden rather than unmounted, so switching tabs keeps the terminal's connection. */}
       <Box

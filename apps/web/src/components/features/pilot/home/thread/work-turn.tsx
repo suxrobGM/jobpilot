@@ -67,7 +67,7 @@ function RunRow(props: RunRowProps): ReactElement {
   return (
     <Stack direction="row" spacing={1.5} sx={{ alignItems: "center", minHeight: 40, px: 2 }}>
       <Icon fontSize="sm" color={look.color} />
-      <Typography variant="body2" noWrap title={run.summary} sx={{ flex: 1, minWidth: 0 }}>
+      <Typography variant="body2" sx={{ flex: 1, minWidth: 0, overflowWrap: "anywhere" }}>
         {href ? (
           <Link component={NextLink} href={href} color="inherit" variant="body2Strong">
             {name}
@@ -97,8 +97,8 @@ export function WorkTurn(props: WorkTurnProps): ReactElement {
   const [expanded, setExpanded] = useState(false);
   const runs = shownRuns(item);
   const tally = item.searchTally;
-  // A lone non-job run with no searches is fully said by the summary sentence.
-  const lone = runs.length === 1 && runs[0].job === null && tally === null;
+  // A lone non-job run is already in the summary unless the card has scoring details.
+  const lone = runs.length === 1 && runs[0].job === null && !tally?.scored;
   const showResults = runs.length > 0 && !lone;
   const hidden = expanded ? 0 : Math.max(0, runs.length - SHOWN_RESULTS);
   const visible = hidden > 0 ? runs.slice(0, SHOWN_RESULTS) : runs;

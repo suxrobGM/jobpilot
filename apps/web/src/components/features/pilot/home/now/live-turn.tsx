@@ -3,11 +3,11 @@
 import { type ReactElement, type ReactNode, useState } from "react";
 import type { PilotState } from "@jobpilot/contracts/pilot";
 import { Button, Stack, Typography } from "@mui/material";
-import { api } from "@/api/client";
 import { useApiMutation } from "@/api/use-api-mutation";
 import { PulseDot } from "@/components/ui/feedback";
 import { endPilotHold } from "@/lib/terminal/client";
 import { useAgentDrawer } from "@/providers/agent-provider";
+import { RunControls } from "../../run-controls";
 import { idleCaption, type PilotMode } from "../../state/pilot-mode";
 import { usePilotState } from "../../state/use-pilot-state";
 import { usePilotStatus } from "../../state/use-pilot-status";
@@ -26,38 +26,31 @@ function RunningLine(props: RunningLineProps): ReactElement {
   const { run } = props;
   const { watchSteps } = useAgentDrawer();
   const [steering, setSteering] = useState(false);
-  const latestStep = useRunSteps(run.id).at(-1) ?? null;
-  const interrupt = useApiMutation(() => api.pilot.runs({ id: run.id }).interrupt.post(), {
-    successMessage: "Asked the pilot to stop this task.",
-  });
+  const latestStep = useRunSteps(run.id).steps.at(-1) ?? null;
   return (
-    <Stack direction="row" spacing={1.5} sx={{ alignItems: "center" }}>
-      <PulseDot tone="primary" pulsing size="md" />
-      <Stack sx={{ flex: 1, minWidth: 0 }}>
-        <Typography variant="body2Strong" noWrap>
-          {run.title}
-        </Typography>
-        {latestStep && (
-          <Typography variant="captionMuted" noWrap>
-            {latestStep.label}
+    <Stack spacing={0.5}>
+      <Stack direction="row" spacing={1.5} sx={{ alignItems: "center" }}>
+        <PulseDot tone="primary" pulsing size="md" />
+        <Stack sx={{ flex: 1, minWidth: 0 }}>
+          <Typography variant="body2Strong" noWrap>
+            {run.title}
           </Typography>
-        )}
+          {latestStep && (
+            <Typography variant="captionMuted" noWrap>
+              {latestStep.label}
+            </Typography>
+          )}
+        </Stack>
       </Stack>
-      {/* Steps stream through the API, so a run can be watched from a phone too. */}
-      <Button size="small" onClick={watchSteps}>
-        Watch
-      </Button>
-      <Button size="small" onClick={() => setSteering(true)}>
-        Tell this task
-      </Button>
-      <Button
-        size="small"
-        color="error"
-        loading={interrupt.isPending}
-        onClick={() => interrupt.mutate()}
-      >
-        Stop
-      </Button>
+      <Stack direction="row" useFlexGap spacing={0.5} sx={{ flexWrap: "wrap" }}>
+        <Button size="small" onClick={watchSteps}>
+          Watch
+        </Button>
+        <Button size="small" onClick={() => setSteering(true)}>
+          Tell this task
+        </Button>
+        <RunControls runId={run.id} taskType={run.taskType} />
+      </Stack>
       <SteerDialog runId={run.id} open={steering} onClose={() => setSteering(false)} />
     </Stack>
   );

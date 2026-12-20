@@ -82,6 +82,13 @@ internal sealed class ScriptedReadStream : Stream
 {
     private readonly SemaphoreSlim pending = new(0);
     private Exception? failure;
+    private byte[]? output;
+
+    public void WriteOutput(byte[] data)
+    {
+        output = data;
+        pending.Release();
+    }
 
     public void FailNextRead(Exception ex)
     {
@@ -92,6 +99,12 @@ internal sealed class ScriptedReadStream : Stream
     public override int Read(byte[] buffer, int offset, int count)
     {
         pending.Wait();
+        if (output is { } data)
+        {
+            output = null;
+            data.CopyTo(buffer, offset);
+            return data.Length;
+        }
         throw failure ?? new EndOfStreamException();
     }
 

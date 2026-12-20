@@ -77,11 +77,12 @@ describe("buildThread", () => {
     expect(work[1]).toMatchObject({ startedAt: at(0), endedAt: at(15) });
   });
 
-  it("links an answer's run to the job its question was about", () => {
+  it("attributes a resumed application to the answer's run, not the parked run", () => {
     const job = "019a0000-0000-7000-8000-000000000001:a";
     const items = thread(
       [
-        run("r1", 0, 3, {
+        run("parked", 0, 3, { taskType: "job.apply", subjectType: "job", subjectId: job }),
+        run("resumed", 4, 8, {
           taskType: "question.answered",
           subjectType: "question",
           subjectId: "q1",
@@ -89,11 +90,14 @@ describe("buildThread", () => {
       ],
       {
         questionJobs: new Map([["q1", job]]),
-        jobs: new Map([[job, threadJob({ company: "Acme" })]]),
+        jobs: new Map([[job, threadJob({ status: "applied" }, at(6))]]),
       },
     );
     expect(items[0]).toMatchObject({
-      runs: [{ subjectType: "job", subjectId: job, job: { company: "Acme" } }],
+      runs: [
+        { runId: "parked", applied: false },
+        { runId: "resumed", subjectType: "job", subjectId: job, applied: true },
+      ],
     });
   });
 

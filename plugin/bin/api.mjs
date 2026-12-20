@@ -2,9 +2,11 @@
 // Calls the JobPilot API as the session's user. Node's fetch does TLS through OpenSSL, so it works
 // inside the Codex Windows sandbox, where Schannel-based HTTP clients cannot get credentials.
 import { readFileSync, writeFileSync } from "node:fs";
+import { setTimeout as delay } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 
 const USAGE = `usage: jobpilot-api <METHOD> <path> [--query key=value]... [--data <json>|@<file>|-] [--out <file>]
+       jobpilot-api checkpoint <run-id>
 
   jobpilot-api GET /api/user
   jobpilot-api GET /api/applications --query search=Acme --query limit=100
@@ -149,9 +151,8 @@ function buildUrl(base, rawPath, query) {
   return url;
 }
 
-/** @returns {Promise<void>} */
-async function main() {
-  const request = parseArgs(process.argv.slice(2));
+/** @param {ApiRequest} request */
+async function send(request) {
   const base = process.env.JOBPILOT_API;
   if (!base) {
     fail("JOBPILOT_API is unset - this session is not running inside the JobPilot terminal host");
@@ -193,6 +194,57 @@ async function main() {
     );
   }
 
+  return response;
+}
+
+/** @param {string | undefined} id */
+async function waitAtCheckpoint(id) {
+  if (!id || !/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id)) {
+    fail("checkpoint needs a run UUID");
+  }
+  /** @param {string} action */
+  const post = (action) =>
+    send({
+      method: "POST",
+      path: `/api/pilot/runs/${id}/${action}`,
+      query: [],
+      data: null,
+      out: null,
+    });
+  let lastHeartbeat = 0;
+  let pauseEpoch = null;
+  while (true) {
+    const { state, epoch } = await (await post("checkpoint")).json();
+    if (!epoch || (pauseEpoch && epoch !== pauseEpoch)) {
+      fail("Run control changed while paused; do not continue this run", 1);
+    }
+    if (state === "running") {
+      process.stdout.write('{"state":"running"}\n');
+      return;
+    }
+    if (state !== "paused") {
+      fail("Unexpected checkpoint response; do not continue this run", 1);
+    }
+    pauseEpoch = epoch;
+    if (Date.now() - lastHeartbeat >= 60_000) {
+      await (await post("heartbeat")).text();
+      lastHeartbeat = Date.now();
+    }
+    await delay(10_000);
+  }
+}
+
+async function main() {
+  const args = process.argv.slice(2);
+  if (args[0] === "checkpoint") {
+    if (args.length !== 2) {
+      fail("usage: jobpilot-api checkpoint <run-id>");
+    }
+    return waitAtCheckpoint(args[1]);
+  }
+
+  const request = parseArgs(args);
+  const response = await send(request);
   if (request.out !== null) {
     const bytes = Buffer.from(await response.arrayBuffer());
     writeFileSync(request.out, bytes);

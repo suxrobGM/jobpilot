@@ -25,7 +25,8 @@ public sealed class CodexConfigTests : IDisposable
             [
                 "mcp_servers.playwright.command=\"/usr/bin/npx\"",
                 "mcp_servers.playwright.args=[\"@playwright/mcp@latest\",\"--snapshot-mode\",\"none\"]",
-                "mcp_servers.playwright.startup_timeout_sec=120"
+                "mcp_servers.playwright.startup_timeout_sec=120",
+                "mcp_servers.playwright.env_vars=[\"PLAYWRIGHT_MCP_HEADLESS\"]"
             ],
             Overrides(_ => "/usr/bin/npx"));
     }
@@ -41,13 +42,15 @@ public sealed class CodexConfigTests : IDisposable
             [
                 "mcp_servers.playwright.command=\"cmd.exe\"",
                 "mcp_servers.playwright.args=[\"/c\",\"/tools/npx.cmd\",\"@playwright/mcp@latest\"]",
-                "mcp_servers.playwright.startup_timeout_sec=120"
+                "mcp_servers.playwright.startup_timeout_sec=120",
+                "mcp_servers.playwright.env_vars=[\"PLAYWRIGHT_MCP_HEADLESS\"]"
             ]
             :
             [
                 "mcp_servers.playwright.command=\"/tools/npx.cmd\"",
                 "mcp_servers.playwright.args=[\"@playwright/mcp@latest\"]",
-                "mcp_servers.playwright.startup_timeout_sec=120"
+                "mcp_servers.playwright.startup_timeout_sec=120",
+                "mcp_servers.playwright.env_vars=[\"PLAYWRIGHT_MCP_HEADLESS\"]"
             ];
 
         Assert.Equal(expected, Overrides(_ => "/tools/npx.cmd"));

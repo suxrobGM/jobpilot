@@ -17,9 +17,6 @@ import { PilotService } from "./pilot.service";
 const pilot = container.get(PilotService);
 const presence = container.get(AgentPresence);
 
-const limitTaskList = rateLimit(RATE_LIMITS.pilotTasks);
-const limitMutation = rateLimit(RATE_LIMITS.pilotMutation);
-
 export const pilotController = new Elysia({
   prefix: "/pilot",
   detail: { tags: ["Pilot"] },
@@ -34,7 +31,7 @@ export const pilotController = new Elysia({
   })
   .patch("/settings", ({ user, body }) => pilot.updateSettings(user.id, body), {
     body: updatePilotSettingsSchema,
-    beforeHandle: limitMutation,
+    beforeHandle: rateLimit(RATE_LIMITS.pilotMutation),
     response: pilotStateSchema,
     detail: {
       summary: "Update pilot settings",
@@ -44,7 +41,7 @@ export const pilotController = new Elysia({
   })
   .put("/autopilot", ({ user, body }) => pilot.setAutopilot(user.id, body.enabled), {
     body: setAutopilotSchema,
-    beforeHandle: limitMutation,
+    beforeHandle: rateLimit(RATE_LIMITS.pilotMutation),
     response: pilotStateSchema,
     detail: {
       summary: "Turn autopilot on or off",
@@ -54,7 +51,7 @@ export const pilotController = new Elysia({
   })
   .post("/cycles", ({ user, body }) => pilot.recordCycle(user.id, body), {
     body: recordCycleSchema,
-    beforeHandle: limitTaskList,
+    beforeHandle: rateLimit(RATE_LIMITS.pilotTasks),
     response: pilotStateSchema,
     detail: {
       summary: "Record a cycle",
@@ -63,7 +60,7 @@ export const pilotController = new Elysia({
     },
   })
   .get("/stats/cost", ({ user }) => pilot.getCost(user.id), {
-    beforeHandle: limitTaskList,
+    beforeHandle: rateLimit(RATE_LIMITS.pilotTasks),
     response: pilotCostSchema,
     detail: {
       summary: "Where the last week of tokens went",
@@ -72,7 +69,7 @@ export const pilotController = new Elysia({
     },
   })
   .get("/activity", ({ user }) => pilot.getActivity(user.id), {
-    beforeHandle: limitTaskList,
+    beforeHandle: rateLimit(RATE_LIMITS.pilotTasks),
     response: pilotActivityResponseSchema,
     detail: {
       summary: "Pilot liveness activity",

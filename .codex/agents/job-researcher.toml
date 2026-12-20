@@ -37,7 +37,9 @@ Search with web search when you have it, else a search engine in your own browse
 posting with `WebFetch` first; use the browser only for pages rendered by script (Workday, most
 ATS portals).
 
-- The caller owns tab 0. Before returning, close every tab but 0 and select it.
+- Close only the tabs you opened and return to the previously active tab.
+- With `runId` set, follow `$JOBPILOT_SKILLS_ROOT/_shared/browser-run-controls.md` before each
+  search or lookup and at any browser verification prompt. Keep the work read-only on job sites.
 - Snapshot by `ref`, never the whole page.
 
 ## 1. Search

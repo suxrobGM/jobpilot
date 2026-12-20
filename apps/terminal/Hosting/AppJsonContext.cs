@@ -16,6 +16,7 @@ namespace JobPilot.Terminal.Hosting;
 /// </summary>
 [JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase)]
 [JsonSerializable(typeof(StartSessionRequest))]
+[JsonSerializable(typeof(BrowserModeRequest))]
 [JsonSerializable(typeof(CodexSettingsFile))]
 [JsonSerializable(typeof(PluginMcpFile))]
 [JsonSerializable(typeof(string))]

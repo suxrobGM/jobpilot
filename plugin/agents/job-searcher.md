@@ -37,8 +37,10 @@ Read `GET /api/pilot` `config.dealBreakers` once.
 
 ## Browser
 
-- The caller owns tab 0. Work in your own tab. Before returning, close every tab but 0 and select
-  it.
+- Work in your own tab. Close only the tabs you opened and return to the previously active tab.
+- With `runId` set, follow `$JOBPILOT_SKILLS_ROOT/_shared/browser-run-controls.md` on each results
+  page and at sign-in. Use its human verification procedure instead of any CAPTCHA solver in
+  `auth.md`. Leave a blocked tab open if a user can verify there, but don't count it as a results page.
 - Close cookie banners and popups first; `browser_wait_for` after navigation and submits.
 - Snapshot by `ref` (header, search form, results list), never the whole page; one snapshot per
   page change. A results list over ~4k tokens: narrow further.

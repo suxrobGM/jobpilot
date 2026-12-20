@@ -18,7 +18,8 @@ what the user asked this run to look for, in their words. `trigger` is why it ru
 
 3. **Research.** Delegate one `job-researcher` run: `{runId:$RUN_ID, feedId:FEED_ID, criteria,
    resumeId, minScore, approveAtOrAbove:null, preferCapExempt, requiresSponsorship, boards,
-   newJobsTarget, focus}`.
+   newJobsTarget, focus}`. Have it follow `$JOBPILOT_SKILLS_ROOT/_shared/browser-run-controls.md`
+   before each search or lookup and at any browser verification prompt. Continue read-only.
 
 4. **Report.** An `error` with no new jobs is `failed`; otherwise `done`, naming any `error` in the
    summary. Result `subjectType:"feed"`, `subjectId:FEED_ID`, `detail:{feedId, queries,

@@ -50,12 +50,14 @@ public class AppJsonContextTests
                 CanRelaunch = true,
                 CanUpdate = false,
                 Pilot = new PilotStatus { Paired = false },
+                Browser = new BrowserModeStatus(true, null),
             },
             AppJsonContext.Default.StatusResponse);
 
         Assert.Contains("\"hostVersion\":\"2.0.8\"", json);
         Assert.Contains("\"canRelaunch\":true", json);
         Assert.Contains("\"displayName\":\"Claude Code\"", json);
+        Assert.Contains("\"browser\":{\"visible\":true,\"activeVisible\":null}", json);
         Assert.DoesNotContain("HostVersion", json);
     }
 

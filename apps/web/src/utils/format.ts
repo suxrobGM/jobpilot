@@ -1,7 +1,6 @@
 import { newTokens, type TokenUsage } from "@jobpilot/contracts/pilot";
 import {
   format,
-  formatDistanceStrict,
   formatDistanceToNowStrict,
   isSameDay,
   isThisYear,
@@ -49,16 +48,6 @@ export function formatTimeUntil(value: string | Date): string {
     return "";
   }
   return date.getTime() <= Date.now() ? "0s" : formatRelativeTime(date);
-}
-
-/** Compact elapsed span between two timestamps, e.g. `1m 20s`. Empty string if either is invalid. */
-export function formatSpanBetween(start: string | Date, end: string | Date): string {
-  const from = new Date(start);
-  const to = new Date(end);
-  if (Number.isNaN(from.getTime()) || Number.isNaN(to.getTime())) {
-    return "";
-  }
-  return formatDistanceStrict(from, to, { locale: compactLocale });
 }
 
 const countFormat = new Intl.NumberFormat("en-US");

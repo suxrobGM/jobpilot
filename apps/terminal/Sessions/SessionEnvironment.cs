@@ -6,7 +6,9 @@ namespace JobPilot.Terminal.Sessions;
 /// <summary>What a provider process gets on top of the host's own environment, which Pty.Net merges it over.</summary>
 internal static class SessionEnvironment
 {
-    public static Dictionary<string, string> Build(InstallPaths paths, ApiConnection api)
+    public const string PlaywrightHeadless = "PLAYWRIGHT_MCP_HEADLESS";
+
+    public static Dictionary<string, string> Build(InstallPaths paths, ApiConnection api, bool browserVisible)
     {
         // macOS ships en_US.UTF-8, not C.UTF-8; without a UTF-8 locale spawned tools mangle non-ASCII.
         var utf8Locale = OperatingSystem.IsMacOS() ? "en_US.UTF-8" : "C.UTF-8";
@@ -16,6 +18,7 @@ internal static class SessionEnvironment
             ["LANG"] = utf8Locale,
             ["LC_ALL"] = utf8Locale,
             ["PYTHONUTF8"] = "1",
+            [PlaywrightHeadless] = browserVisible ? "false" : "true",
         };
 
         foreach (var (key, value) in PtyEnvironment.BuildOverrides())

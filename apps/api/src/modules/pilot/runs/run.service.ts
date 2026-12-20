@@ -30,6 +30,7 @@ function toPilotRun(row: PilotRunModel): PilotRun {
 }
 
 const alreadyFinished = () => conflict("Run is already finished.", ErrorCodes.PILOT_CONFLICT);
+const stoppingRun = () => conflict("Run is stopping.", ErrorCodes.PILOT_CONFLICT);
 
 /** The agent's answer to work asked for in chat; done needs one. */
 function replyFromResult(run: PilotRunModel, body: PilotRunResultInput): string | null {
@@ -72,8 +73,19 @@ interface CloseOptions {
   reply?: string | null;
 }
 
+type ControlState = "running" | "pausing" | "paused" | "stopping";
+
+interface RunControl {
+  state: Exclude<ControlState, "running">;
+  expiresAt: number;
+}
+
 @injectable()
 export class RunService {
+  // Like live steps, these controls belong to the live run on this API process.
+  private readonly controls = new Map<string, RunControl>();
+  private readonly controlEpoch = crypto.randomUUID();
+
   constructor(private readonly prisma: PrismaClient = inject(PrismaClient)) {}
 
   async start(userId: string, taskId: string) {
@@ -149,7 +161,8 @@ export class RunService {
 
   /** Asks the host to stop the run; the host types a stop line and cancels it. */
   async interrupt(userId: string, id: string) {
-    await this.findOpenRun(userId, id);
+    const run = await this.findControllableRun(userId, id);
+    this.rememberControl(run, "stopping");
     publish(pilotChannel, { userId }, { type: "run.interrupt", runId: id });
     return { ok: true as const };
   }
@@ -159,6 +172,61 @@ export class RunService {
     await this.findOpenRun(userId, id);
     publish(pilotChannel, { userId }, { type: "run.steer", runId: id, text });
     return { ok: true as const };
+  }
+
+  async getControl(userId: string, id: string) {
+    await this.findControllableRun(userId, id);
+    return this.control(id);
+  }
+
+  async setPaused(userId: string, id: string, paused: boolean) {
+    const run = await this.findControllableRun(userId, id);
+    const current = this.controls.get(id);
+    if (current?.state === "stopping") {
+      throw stoppingRun();
+    }
+    if (!paused) {
+      this.controls.delete(id);
+    } else if (!current) {
+      this.rememberControl(run, "pausing");
+    }
+    return this.control(id);
+  }
+
+  /** A pause takes effect when the worker reaches a checkpoint, not mid-request. */
+  async checkpoint(userId: string, id: string) {
+    await this.findControllableRun(userId, id);
+    const control = this.controls.get(id);
+    if (control?.state === "stopping") {
+      throw stoppingRun();
+    }
+    if (control?.state === "pausing") {
+      control.state = "paused";
+    }
+    return this.control(id);
+  }
+
+  private rememberControl(run: PilotRunModel, state: RunControl["state"]) {
+    const now = Date.now();
+    for (const [id, control] of this.controls) {
+      if (control.expiresAt <= now) {
+        this.controls.delete(id);
+      }
+    }
+    this.controls.set(run.id, { state, expiresAt: run.startedAt.getTime() + MAX_RUN_LIFETIME_MS });
+  }
+
+  private control(id: string): { state: ControlState; epoch: string } {
+    return { state: this.controls.get(id)?.state ?? "running", epoch: this.controlEpoch };
+  }
+
+  private async findControllableRun(userId: string, id: string) {
+    const run = await this.findOpenRun(userId, id);
+    if (run.expiresAt.getTime() <= Date.now()) {
+      this.controls.delete(id);
+      throw conflict("Run has expired.", ErrorCodes.PILOT_CONFLICT);
+    }
+    return run;
   }
 
   /** A repeat call returns the finished run unchanged. */
@@ -212,6 +280,7 @@ export class RunService {
         requests: await finishRequests(tx, [runId], outcome, now),
       };
     });
+    this.controls.delete(runId);
     for (const request of requests) {
       publishRequest(userId, request, "request.updated");
     }

@@ -106,6 +106,28 @@ public sealed class TerminalSessionTests : IDisposable
     }
 
     [Fact]
+    public void BrowserMode_WaitsForANewSessionAndSurvivesHostRestart()
+    {
+        Start();
+        Assert.Equal("true", lastOptions!.Environment[SessionEnvironment.PlaywrightHeadless]);
+
+        session.SetBrowserVisible(true);
+        Start();
+        Assert.Single(spawned);
+        Assert.Equal(new BrowserModeStatus(true, false), session.GetBrowserMode());
+
+        session.Stop();
+        using var relaunched = Create(new HostInstall(temp.Paths));
+        relaunched.Start(Provider.Claude, 80, 24, Builders.Api);
+        Assert.Equal(new BrowserModeStatus(true, true), relaunched.GetBrowserMode());
+        Assert.Equal("false", lastOptions!.Environment[SessionEnvironment.PlaywrightHeadless]);
+
+        relaunched.SetBrowserVisible(false);
+        using var next = Create(new HostInstall(temp.Paths));
+        Assert.Equal(new BrowserModeStatus(false, null), next.GetBrowserMode());
+    }
+
+    [Fact]
     public void Start_LeavesTheSessionStopped_WhenTheProviderCannotSpawn()
     {
         spawnFailure = new FileNotFoundException("claude not on PATH");
@@ -179,12 +201,15 @@ public sealed class TerminalSessionTests : IDisposable
     }
 
     [Fact]
-    public async Task SendCommand_PressesEnterTwice_ForACodexSkill()
+    public async Task SendCommand_WaitsForCodexPrompt_ThenSubmitsTheSkill()
     {
         Start(Provider.Codex);
 
-        await session.SendCommandAsync("$pilot", ct: TestContext.Current.CancellationToken);
+        var send = session.SendCommandAsync("$pilot", ct: TestContext.Current.CancellationToken);
+        Assert.Empty(Live.Writes);
+        Live.Reader.WriteOutput("← for agents · ? for shortcuts"u8.ToArray());
 
+        Assert.Equal(SendResult.Sent, await send.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken));
         Assert.Equal(["$pilot"u8.ToArray(), Enter, Enter], Live.Writes);
     }
 

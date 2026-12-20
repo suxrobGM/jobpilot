@@ -1,5 +1,6 @@
 {
   "configOverrides": [
+    "check_for_update_on_startup=false",
     "model=\"gpt-6-luna\"",
     "sandbox_workspace_write.network_access=true",
     "windows.sandbox=\"unelevated\"",

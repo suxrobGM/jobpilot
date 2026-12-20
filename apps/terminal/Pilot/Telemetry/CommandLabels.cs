@@ -13,7 +13,10 @@ internal static partial class CommandLabels
     [
         ("POST", ApiPath("pilot/runs/*/heartbeat"), null),
         ("POST", ApiPath("pilot/runs/*/result"), "Posted the result"),
+        ("POST", ApiPath("feeds/*/runs"), "Recorded search findings"),
         ("POST", ApiPath("feeds/*/jobs"), "Added jobs"),
+        ("POST", ApiPath("feeds/*/jobs/*/result"), "Recorded a job outcome"),
+        ("GET", ApiPath("applications/duplicates"), "Checked for a prior application"),
         ("PATCH", ApiPath("feeds/*/jobs/*"), "Updated a job"),
         ("POST", ApiPath("feeds/*/jobs/*/rescan"), "Rescanned a job"),
         ("POST", ApiPath("feeds/*/networking/messages"), "Drafted outreach"),

@@ -68,12 +68,21 @@ line stops it while it's still queued.
 Buttons elsewhere in the app, like **Apply now** on a job, work the same way:
 the request shows in the thread and runs next, with autopilot on or off.
 
-While a task runs, its line in the thread has three buttons:
+While a task runs, its line in the thread has controls:
 
-- **Watch** opens the task's steps.
+- **Watch** opens the task's activity.
 - **Tell this task** sends a note to the task in progress, like "use my other
   resume for this one", without stopping it.
-- **Stop** ends the task. The Pilot moves on.
+- **Pause** asks an application, board search, or research run to wait at its
+  next checkpoint. **Resume** lets it continue in the same run. Wait for
+  **Paused** before taking over. A pause doesn't undo a click already sent to
+  a site, and the normal run time limit still applies.
+- **Stop** asks the agent to end this run. It doesn't undo a submission or turn
+  off Autopilot. Cancel queued requests separately if you don't want them to run.
+
+One local agent works on one task at a time. You can queue multiple tasks and
+select several boards; a board search covers one board per run, and research
+can look at several sites within its run.
 
 ## Searches and rules
 
@@ -187,11 +196,24 @@ them all. A job is never added twice.
 The agent drawer, opened from the agent button on the left rail or **Watch**
 in the thread, has two tabs:
 
-- **Steps.** The task in progress as short lines: "Opened
-  boards.greenhouse.io/acme/jobs/42", "Filled 6 fields". Works on any device,
-  including your phone. Steps never show what was typed into forms.
+- **Activity.** Watch actions for the current Pilot run or choose one of the
+  last ten finished runs. You'll see lines like "Opened boards.greenhouse.io"
+  and "Filled 6 fields", followed by the run's result. This works from a phone
+  too. The action log is temporary, keeps up to 100 steps per run, and does
+  not include typed field values or screenshots.
 - **Terminal.** The live agent session. Only on the computer running the
   agent.
+
+Turn on **Show browser window** in Activity to watch the sites directly on
+that computer. If the terminal is already running, wait for it to be idle
+and restart it from the Terminal tab. Changing the switch doesn't restart the
+session or close the page you're on. If the site shows a verification prompt,
+solve it in the open browser tab. The Pilot waits briefly for the site to
+confirm it cleared and continues without a button click when it can. If an
+application is still waiting, use **Solved** under **Needs you** as a fallback.
+Keep that tab open and don't restart while a form is waiting for you. For a hands-on run,
+turn off Autopilot before requesting the application so unrelated work doesn't
+start while you are on the form.
 
 If you type in the terminal, the Pilot holds new tasks for 3 minutes so it
 doesn't interrupt you. **Hand back** in the thread ends the wait early.
@@ -233,7 +255,7 @@ and attaches them to the application.
 - **Nothing is happening.** Read the last line of the thread. "Autopilot is
   off" means it only does what you ask. "You're using the terminal" clears 3
   minutes after you stop typing, or at once with **Hand back**.
-- **A task is stuck.** Open **Steps** or **Terminal** to see where, then
+- **A task is stuck.** Open **Activity** or **Terminal** to see where, then
   **Stop** it or use **Tell this task**.
 - **One board keeps failing.** Usually an expired login. The Pilot checks the
   board, signs back in if it can, and reports what it found. Other boards keep

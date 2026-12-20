@@ -100,7 +100,15 @@ internal sealed class CycleRunner(IPilotAgent agent, IPilotApi api, TimeProvider
             await Task.Delay(StartupGrace, time, ct);
         }
 
-        await agent.SendCycleAsync(pairing.Provider, runId, ct);
+        try
+        {
+            await agent.SendCycleAsync(pairing.Provider, runId, ct);
+        }
+        catch (TimeoutException)
+        {
+            await api.CancelRunAsync(runId, ct);
+            throw;
+        }
         var result = await WaitForResultAsync(runId, ct);
         await TrackStreaksAsync(result, ct);
         return await RecordRunAsync(runId, sleep, result, ct);

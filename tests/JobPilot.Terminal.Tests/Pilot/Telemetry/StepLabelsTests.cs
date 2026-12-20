@@ -31,22 +31,36 @@ public sealed class StepLabelsTests
     private static string? Bash(string command) => Claude("Bash", JsonSerializer.Serialize(new Dictionary<string, string> { ["command"] = command }));
 
     [Fact]
-    public void Navigate_ShowsHostAndPath_NeverTheQuery()
+    public void Navigate_ShowsOnlyTheHost()
     {
         var label = Claude(
             "mcp_tool",
             """{"url":"https://www.boards.greenhouse.io/acme/jobs/42?token=secret#apply"}""",
             """{"mcp_server_name":"playwright","mcp_tool_name":"browser_navigate"}""");
 
-        Assert.Equal("Opened boards.greenhouse.io/acme/jobs/42", label);
+        Assert.Equal("Opened boards.greenhouse.io", label);
     }
 
     [Fact]
-    public void FormTools_NeverShowTypedValues()
+    public void FormTools_NeverShowTypedValuesOrFreeformTargets()
     {
         Assert.Equal("Filled 3 fields", Codex("mcp__playwright__browser_fill_form", """{"fields":[{"value":"a"},{"value":"b"},{"value":"c"}]}"""));
-        Assert.Equal("Typed into Email textbox", Codex("browser_type", """{"element":"Email textbox","text":"me@example.com"}"""));
-        Assert.Equal("Clicked Submit application", Codex("browser_click", """{"element":"Submit application","ref":"e12"}"""));
+        Assert.Equal("Typed into a field", Codex("browser_type", """{"element":"me@example.com","text":"my-password"}"""));
+        Assert.Equal("Clicked Submit", Codex("browser_click", """{"element":"Submit application","ref":"e12"}"""));
+    }
+
+    [Fact]
+    public void ReportedFailure_LabelsTheActionWithoutItsErrorText()
+    {
+        var attributes = Record(
+            ("event.name", "codex.tool_result"),
+            ("tool_name", "mcp__playwright__browser_type"),
+            ("arguments", """{"text":"my-password"}"""),
+            ("error", "Input my-password was rejected"));
+        using var value = JsonDocument.Parse("""{"boolValue":false}""");
+        attributes["success"] = value.RootElement;
+
+        Assert.Equal("Failed: Typed into a field", StepLabels.Label(StepLabels.ToolCallIn(attributes)!));
     }
 
     [Theory]

@@ -104,9 +104,10 @@ flowchart LR
 [apps/web/](../apps/web/) is the Next.js UI: the Pilot home (thread, chat,
 needs-you, notices), the pipeline with live per-job progress, inbox,
 networking, the resume studio, Upwork (proposals, profile, inbox), analytics,
-settings, and the agent drawer. The drawer has a Steps tab (the running task's
-readable steps, streamed from the API) and a Terminal tab, an xterm.js panel
-that installs, starts, and monitors the local agent.
+settings, and the agent drawer. The drawer has an Activity tab (temporary steps streamed from
+the API, plus recent run summaries) and a Terminal tab, an xterm.js panel that installs, starts,
+and monitors the local agent. The Activity browser switch sets the local host's mode for the next
+provider session; it doesn't interrupt the current session.
 
 Both the browser and the Next.js server call the API directly through
 `API_BASE_URL`. Nothing proxies data in between.

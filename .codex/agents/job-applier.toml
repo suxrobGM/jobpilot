@@ -35,8 +35,8 @@ answers such as `relocation` or `start_date`). Resume: `resumeId`, else `user.pr
 
 ## Browser
 
-- The caller owns tab 0. Work in your own tab. Before returning, close every tab but 0 and select
-  it, unless a step says to leave yours open.
+- Work in your own tab. Close only the tabs you opened and return to the previously active tab,
+  unless a step says to leave yours open.
 - Close cookie banners and modals first. `browser_wait_for` after each navigation and submit;
   refs from before a page change are stale.
 - Snapshot by `ref` (header, form, one fieldset), never the whole page; one snapshot per page
@@ -54,8 +54,10 @@ Otherwise `failed`, `Login failed for <board>`.
 
 ## Procedure
 
-With `runId` set, heartbeat after login, after tailoring and after filling:
-`jobpilot-api POST /api/pilot/runs/$RUN_ID/heartbeat`.
+With `runId` set, follow `$JOBPILOT_SKILLS_ROOT/_shared/browser-run-controls.md` at each browser
+step, including a sign-in challenge and the final Submit. Use that manual verification procedure
+instead of any automated CAPTCHA solver in this file or `auth.md`. Heartbeat after login, tailoring,
+and filling: `jobpilot-api POST /api/pilot/runs/$RUN_ID/heartbeat`.
 
 If `preSubmitReview` is false and you left a filled review tab open earlier, select it and go to
 step 8.
@@ -64,7 +66,8 @@ step 8.
    the site's host): `PATCH /api/feeds/$FEED_ID/jobs/$JOB_KEY` `{title, company, location}` from
    the posting. Click Apply, wait. If the ATS opened a new tab, select it.
 2. **Log in** (above).
-3. **Gate.** Snapshot this step. CAPTCHA: the `solve-captcha` skill; unsolved: leave the tab open
+3. **Gate.** Snapshot this step. CAPTCHA: follow the manual verification procedure above for a
+   Pilot run. Without `runId`, follow `auth.md`. If unresolved in a visible tab, leave the tab open
    and return `needs_user`, `category:"verification"`, `kind:"approval"`, `question` "Solve the
    CAPTCHA on <site> in the open browser tab, then choose Solved.", `options` `["Solved", "Skip"]`.
    2FA or payment: leave the tab open, return `needs_user` with `category` `verification` or

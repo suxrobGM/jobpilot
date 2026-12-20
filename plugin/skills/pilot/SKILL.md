@@ -19,7 +19,9 @@ jobpilot-api GET /api/pilot/runs/$RUN_ID
 
 `taskType`, `subjectType`, `subjectId` and `payload` are your task. Follow
 `tasks/<taskType>.md` and no other task file unless it points you there. Load the profile
-(`../_shared/setup.md`) only when the task file says to.
+(`../_shared/setup.md`) only when the task file says to. Before starting `search.discover`,
+`job.apply`, `research.explore`, or `question.answered`, run `jobpilot-api checkpoint "$RUN_ID"`
+and wait for `{"state":"running"}`. The worker checks again at its own safe points.
 
 ## 2. Keep it alive
 

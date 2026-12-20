@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.Http.HttpResults;
 namespace JobPilot.Terminal.Sessions;
 
 public sealed record StartSessionRequest(int Cols, int Rows, string? Provider, string? ApiToken, string? ApiUrl, string? WebUrl);
+public sealed record BrowserModeRequest(bool? Visible);
 
 public static class SessionEndpoints
 {
@@ -25,6 +26,18 @@ public static class SessionEndpoints
             }
 
             session.Start(Provider.Parse(request.Provider), request.Cols, request.Rows, api);
+            return TypedResults.Ok(status.Get());
+        });
+
+        app.MapPut("/sessions/browser-mode", Results<Ok<StatusResponse>, ProblemHttpResult> (
+            BrowserModeRequest request, TerminalSession session, HostStatus status) =>
+        {
+            if (request.Visible is not { } visible)
+            {
+                return Problems.BadRequest("visible must be true or false.");
+            }
+
+            session.SetBrowserVisible(visible);
             return TypedResults.Ok(status.Get());
         });
 

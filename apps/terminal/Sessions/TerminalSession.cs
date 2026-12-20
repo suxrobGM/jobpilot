@@ -19,6 +19,8 @@ public enum SendResult
     ProviderMismatch,
 }
 
+public sealed record BrowserModeStatus(bool Visible, bool? ActiveVisible);
+
 /// <summary>The one live provider session. Replacing or stopping it disposes its process, so stale exits never land.</summary>
 public sealed class TerminalSession : IDisposable
 {
@@ -32,9 +34,13 @@ public sealed class TerminalSession : IDisposable
     private readonly Func<PtyOptions, IPtyConnection> spawn;
     private readonly ILogger<TerminalSession> logger;
     private readonly Lock sync = new();
+    private readonly string? visibleBrowserMarker;
+    private bool browserVisible;
+    private bool activeBrowserVisible;
 
     private volatile PtyProcess? current;
     private volatile Provider activeProvider = Provider.Claude;
+    private TaskCompletionSource? codexReady;
 
     public TerminalSession(HostInstall install, ScratchCleaner scratch, ILogger<TerminalSession> logger)
         : this(install, scratch, logger, PtyProcess.SpawnWithPtyNet)
@@ -51,6 +57,11 @@ public sealed class TerminalSession : IDisposable
         this.scratch = scratch;
         this.logger = logger;
         this.spawn = spawn;
+        if (install.Paths is { } paths)
+        {
+            visibleBrowserMarker = Path.Combine(paths.PlaywrightDir, ".jobpilot-visible-browser");
+            browserVisible = File.Exists(visibleBrowserMarker);
+        }
     }
 
     public event Action<byte[]>? Output;
@@ -64,6 +75,32 @@ public sealed class TerminalSession : IDisposable
 
     /// <summary>The running or last started provider.</summary>
     public Provider ActiveProvider => activeProvider;
+
+    internal BrowserModeStatus GetBrowserMode()
+    {
+        lock (sync)
+        {
+            return new BrowserModeStatus(browserVisible, current is null ? null : activeBrowserVisible);
+        }
+    }
+
+    internal void SetBrowserVisible(bool visible)
+    {
+        lock (sync)
+        {
+            var marker = visibleBrowserMarker ?? throw new InvalidOperationException("The JobPilot install is incomplete.");
+            if (visible)
+            {
+                Directory.CreateDirectory(Path.GetDirectoryName(marker)!);
+                using var file = File.Open(marker, FileMode.OpenOrCreate, FileAccess.Write);
+            }
+            else if (File.Exists(marker))
+            {
+                File.Delete(marker);
+            }
+            browserVisible = visible;
+        }
+    }
 
     /// <summary>Starts a provider unless it is already running, replacing any other one.</summary>
     /// <exception cref="PtyStartException">The process could not be spawned.</exception>
@@ -107,13 +144,31 @@ public sealed class TerminalSession : IDisposable
                 Cols = cols,
                 Rows = rows,
                 ForceWinPty = false,
-                Environment = SessionEnvironment.Build(paths, api),
+                Environment = SessionEnvironment.Build(paths, api, browserVisible),
             };
 
             Starting?.Invoke();
 
             var process = new PtyProcess(options, spawn, logger);
-            process.Output += data => Output?.Invoke(data);
+            codexReady?.TrySetResult();
+            var ready = provider == Provider.Codex ? new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously) : null;
+            codexReady = ready;
+            string tail = "";
+            process.Output += data =>
+            {
+                if (ready is not null && !ready.Task.IsCompleted)
+                {
+                    // Codex draws its input before it can submit; the ready footer appears afterward.
+                    const string marker = "for agents";
+                    var text = tail + Encoding.UTF8.GetString(data);
+                    if (text.Contains(marker, StringComparison.Ordinal))
+                    {
+                        ready.TrySetResult();
+                    }
+                    tail = text[^Math.Min(text.Length, marker.Length - 1)..];
+                }
+                Output?.Invoke(data);
+            };
             process.Exited += exitCode => OnExited(process, exitCode);
             try
             {
@@ -125,6 +180,7 @@ public sealed class TerminalSession : IDisposable
                 throw;
             }
 
+            activeBrowserVisible = browserVisible;
             current = process;
             activeProvider = provider;
         }
@@ -136,6 +192,7 @@ public sealed class TerminalSession : IDisposable
         ArgumentException.ThrowIfNullOrEmpty(command);
 
         PtyProcess process;
+        Task? ready;
         int submitKeyPresses;
         lock (sync)
         {
@@ -152,6 +209,20 @@ public sealed class TerminalSession : IDisposable
 
             process = current;
             submitKeyPresses = activeProvider.SubmitKeyPresses(command);
+            ready = codexReady?.Task;
+        }
+
+        if (ready is not null)
+        {
+            await ready.WaitAsync(TimeSpan.FromMinutes(2), ct);
+        }
+
+        lock (sync)
+        {
+            if (current != process)
+            {
+                return SendResult.NotRunning;
+            }
             process.Write(Encoding.UTF8.GetBytes(command));
         }
 
@@ -198,6 +269,7 @@ public sealed class TerminalSession : IDisposable
             logger.LogInformation("Stopping {Provider} session.", activeProvider.Id);
             current.Dispose();
             current = null;
+            codexReady?.TrySetResult();
             providerName = activeProvider.DisplayName;
         }
 
@@ -218,6 +290,7 @@ public sealed class TerminalSession : IDisposable
             }
 
             current = null;
+            codexReady?.TrySetResult();
             providerName = activeProvider.DisplayName;
         }
 

@@ -25,6 +25,12 @@ export interface PilotHealth {
   lastCycleStatus?: PilotCycleStatus | null;
 }
 
+export interface BrowserMode {
+  visible: boolean;
+  /** The mode the current session was launched with; null when stopped. */
+  activeVisible: boolean | null;
+}
+
 export interface SessionStatus {
   /** "ok", or "degraded" when the host runs but sessions can't start (e.g. plugin tree missing). */
   status: string;
@@ -41,6 +47,8 @@ export interface SessionStatus {
   canUpdate: boolean;
   /** Pilot loop state; null/absent on older hosts. */
   pilot?: PilotHealth | null;
+  /** Absent until the agent host supports selecting a browser mode. */
+  browser?: BrowserMode;
 }
 
 /** Outcome of a dashboard-triggered host self-update (POST /update). */
@@ -105,6 +113,10 @@ interface StartOptions {
 
 export function startSession(options: StartOptions): Promise<SessionStatus> {
   return send<SessionStatus>("POST", "/sessions/start", options);
+}
+
+export function setBrowserMode(visible: boolean): Promise<SessionStatus> {
+  return send<SessionStatus>("PUT", "/sessions/browser-mode", { visible });
 }
 
 export function killSession(): Promise<SessionStatus> {
