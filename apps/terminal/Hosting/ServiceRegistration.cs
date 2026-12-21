@@ -33,6 +33,7 @@ public static class ServiceRegistration
         services.AddSingleton<ProviderVersionProbe>();
 
         services.AddHostedSingleton<ScratchCleaner>();
+        services.AddHostedSingleton<DevinSessionSweeper>();
         services.AddSingleton<TerminalSession>();
         services.AddSingleton<TerminalRelay>();
 

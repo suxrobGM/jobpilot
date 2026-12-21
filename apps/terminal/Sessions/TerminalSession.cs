@@ -32,6 +32,7 @@ public sealed class TerminalSession : IDisposable
     private readonly Func<PtyOptions, IPtyConnection> spawn;
     private readonly Func<IPtyConnection, bool>? canonicalProbe;
     private readonly TimeSpan inputModeTimeout;
+    private readonly Action<InstallPaths>? devinSessionSweep;
     private readonly ILogger<TerminalSession> logger;
     private readonly Lock sync = new();
 
@@ -39,8 +40,8 @@ public sealed class TerminalSession : IDisposable
     private volatile Provider activeProvider = Provider.Claude;
     private bool activeUnattended;
 
-    public TerminalSession(HostInstall install, ScratchCleaner scratch, ILogger<TerminalSession> logger)
-        : this(install, scratch, logger, PtyProcess.SpawnWithPtyNet)
+    public TerminalSession(HostInstall install, ScratchCleaner scratch, DevinSessionSweeper sweeper, ILogger<TerminalSession> logger)
+        : this(install, scratch, logger, PtyProcess.SpawnWithPtyNet, null, null, sweeper.SweepForNewSession)
     {
     }
 
@@ -50,7 +51,8 @@ public sealed class TerminalSession : IDisposable
         ILogger<TerminalSession> logger,
         Func<PtyOptions, IPtyConnection> spawn,
         Func<IPtyConnection, bool>? canonicalProbe = null,
-        TimeSpan? inputModeTimeout = null)
+        TimeSpan? inputModeTimeout = null,
+        Action<InstallPaths>? devinSessionSweep = null)
     {
         this.install = install;
         this.scratch = scratch;
@@ -58,6 +60,7 @@ public sealed class TerminalSession : IDisposable
         this.spawn = spawn;
         this.canonicalProbe = canonicalProbe;
         this.inputModeTimeout = inputModeTimeout ?? DefaultInputModeTimeout;
+        this.devinSessionSweep = devinSessionSweep;
     }
 
     public event Action<byte[]>? Output;
@@ -151,6 +154,14 @@ public sealed class TerminalSession : IDisposable
             current = process;
             activeProvider = provider;
             activeUnattended = unattended;
+
+            // Fire-and-forget: a fresh devin session means stale rows may exist; the sweep must
+            // never add latency to the spawn path it just completed.
+            if (provider is DevinProvider)
+            {
+                devinSessionSweep?.Invoke(paths);
+            }
+
             return true;
         }
     }

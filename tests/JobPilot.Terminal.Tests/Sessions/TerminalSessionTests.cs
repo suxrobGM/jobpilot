@@ -39,13 +39,15 @@ public sealed class TerminalSessionTests : IDisposable
     private TerminalSession Create(
         HostInstall install,
         Func<IPtyConnection, bool>? canonicalProbe = null,
-        TimeSpan? inputModeTimeout = null) => new(
+        TimeSpan? inputModeTimeout = null,
+        Action<InstallPaths>? devinSessionSweep = null) => new(
         install,
         new ScratchCleaner(new HostInstall(paths: null), NullLogger<ScratchCleaner>.Instance),
         NullLogger<TerminalSession>.Instance,
         Spawn,
         canonicalProbe,
-        inputModeTimeout);
+        inputModeTimeout,
+        devinSessionSweep);
 
     private IPtyConnection Spawn(PtyOptions options)
     {
@@ -322,5 +324,41 @@ public sealed class TerminalSessionTests : IDisposable
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => send);
         Assert.Single(Live.Writes);
+    }
+
+    [Fact]
+    public void Start_TriggersTheSessionSweep_Once_ForADevinSpawn()
+    {
+        var swept = new List<InstallPaths>();
+        var hooked = Create(new HostInstall(temp.Paths), devinSessionSweep: swept.Add);
+        try
+        {
+            hooked.Start(Provider.Devin, 80, 24, Builders.Api);
+            hooked.Start(Provider.Devin, 80, 24, Builders.Api);
+
+            var call = Assert.Single(swept);
+            Assert.Equal(temp.Root, call.WorkingDir);
+        }
+        finally
+        {
+            hooked.Dispose();
+        }
+    }
+
+    [Fact]
+    public void Start_DoesNotTriggerTheSessionSweep_ForOtherProviders()
+    {
+        var swept = new List<InstallPaths>();
+        var hooked = Create(new HostInstall(temp.Paths), devinSessionSweep: swept.Add);
+        try
+        {
+            hooked.Start(Provider.Claude, 80, 24, Builders.Api);
+
+            Assert.Empty(swept);
+        }
+        finally
+        {
+            hooked.Dispose();
+        }
     }
 }
