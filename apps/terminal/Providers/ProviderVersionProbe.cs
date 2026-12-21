@@ -1,8 +1,7 @@
 using System.Collections.Concurrent;
-using System.Diagnostics;
 using System.Text.RegularExpressions;
+using JobPilot.Terminal.Common;
 using JobPilot.Terminal.Providers.Codex;
-using JobPilot.Terminal.Sessions.Pty;
 
 namespace JobPilot.Terminal.Providers;
 
@@ -39,7 +38,9 @@ public sealed class ProviderVersionProbe
     private readonly TimeProvider time;
     private readonly Lock sync = new();
 
-    public ProviderVersionProbe() : this(RunProcess, TimeProvider.System)
+    public ProviderVersionProbe() : this(
+        (file, args, ct) => ProcessRunner.RunAsync(file, args, workingDirectory: null, Budget, ct),
+        TimeProvider.System)
     {
     }
 
@@ -92,10 +93,7 @@ public sealed class ProviderVersionProbe
             }
 
             var (file, args) = Launch(path, provider.VersionArgs, ExecutablePath.NeedsShell(path));
-            using var budget = CancellationTokenSource.CreateLinkedTokenSource(ct);
-            budget.CancelAfter(Budget);
-
-            var output = await run(file, args, budget.Token);
+            var output = await run(file, args, ct);
             if (output.TimedOut || output.ExitCode != 0)
             {
                 return Unknown();
@@ -168,51 +166,6 @@ public sealed class ProviderVersionProbe
         var parts = value.TrimStart('v', 'V').Split('.');
         int At(int index) => index < parts.Length && int.TryParse(parts[index], out var number) ? number : 0;
         return new Version(At(0), At(1), At(2));
-    }
-
-    private static async Task<ProbeOutput> RunProcess(
-        string file,
-        IReadOnlyList<string> args,
-        CancellationToken ct)
-    {
-        var info = new ProcessStartInfo(file)
-        {
-            RedirectStandardOutput = true,
-            RedirectStandardError = true,
-            UseShellExecute = false,
-            CreateNoWindow = true,
-        };
-
-        foreach (var arg in args)
-        {
-            info.ArgumentList.Add(arg);
-        }
-
-        // Same PATH repair the PTY child gets; a protocol-activated host inherits a stripped one.
-        foreach (var (key, value) in PtyEnvironment.BuildOverrides())
-        {
-            info.Environment[key] = value;
-        }
-
-        using var process = Process.Start(info) ?? throw new InvalidOperationException($"could not start {file}");
-        var stdout = process.StandardOutput.ReadToEndAsync(CancellationToken.None);
-        _ = process.StandardError.ReadToEndAsync(CancellationToken.None);
-
-        try
-        {
-            await process.WaitForExitAsync(ct);
-            return new ProbeOutput(process.ExitCode, await stdout);
-        }
-        catch (OperationCanceledException)
-        {
-            // The shell dies with the tree; a cmd.exe-wrapped CLI would outlive a shell-only kill.
-            if (!process.HasExited)
-            {
-                process.Kill(entireProcessTree: true);
-            }
-
-            return new ProbeOutput(-1, string.Empty, TimedOut: true);
-        }
     }
 
     private sealed record CacheEntry(Task<ProviderVersion> Value, DateTimeOffset ExpiresAt);

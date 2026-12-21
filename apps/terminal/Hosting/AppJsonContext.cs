@@ -37,4 +37,5 @@ namespace JobPilot.Terminal.Hosting;
 [JsonSerializable(typeof(ProblemDetails))]
 [JsonSerializable(typeof(GitHubRelease[]))]
 [JsonSerializable(typeof(UserDetailResponse))]
+[JsonSerializable(typeof(DevinSessionRow[]))]
 internal sealed partial class AppJsonContext : JsonSerializerContext;
