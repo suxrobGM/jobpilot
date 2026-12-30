@@ -14,6 +14,7 @@ import { AppliedView } from "./applied/applied-view";
 import { StatusFilter } from "./applied/status-filter";
 import { BoardSelect } from "./board-select";
 import { FeedSelect } from "./feed-select";
+import { ImportApplications } from "./import-applications";
 import { JobsView } from "./jobs/jobs-view";
 import { NeedsYouBanner } from "./needs-you-banner";
 import { useFunnelStatus, usePipelineFilters } from "./pipeline-filters";
@@ -40,13 +41,16 @@ export function PipelineView(): ReactElement {
       <PageHeader
         title="Pipeline"
         actions={
-          <Button
-            variant="outlined"
-            startIcon={<AddLink fontSize="sm" />}
-            onClick={() => setAddingLinks(true)}
-          >
-            Add job links
-          </Button>
+          <Stack direction="row" spacing={1}>
+            {tab.view === "applied" && <ImportApplications />}
+            <Button
+              variant="outlined"
+              startIcon={<AddLink fontSize="sm" />}
+              onClick={() => setAddingLinks(true)}
+            >
+              Add job links
+            </Button>
+          </Stack>
         }
         tabs={
           <Tabs

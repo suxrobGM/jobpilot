@@ -63,3 +63,17 @@ export type ApplicationStatus = z.infer<typeof statusSchema>;
 export type ApplicationSource = z.infer<typeof applicationSourceSchema>;
 export type ApplicationEventSource = z.infer<typeof applicationEventSourceSchema>;
 export type StatusTransitionInput = z.infer<typeof statusTransitionSchema>;
+
+export const MAX_IMPORT_ROWS = 500;
+export const applicationImportRowSchema = z.object({
+  title: z.string().trim().min(1).max(300),
+  company: z.string().trim().min(1).max(300),
+  url: z.httpUrl().max(2048),
+  appliedAt: z.iso.datetime(),
+  status: statusSchema,
+});
+export const applicationImportSchema = z
+  .array(applicationImportRowSchema)
+  .min(1)
+  .max(MAX_IMPORT_ROWS);
+export type ApplicationImport = z.infer<typeof applicationImportSchema>;
