@@ -169,3 +169,8 @@ export const statusTransitionResultSchema = z.object({
   status: statusSchema,
   unchanged: z.boolean().optional(),
 });
+
+export const applicationImportResultSchema = z.object({
+  imported: z.number(),
+  skipped: z.number(),
+});

@@ -1,4 +1,5 @@
 import type {
+  ApplicationImport,
   ApplicationSource,
   ApplicationStatus,
   StatusTransitionInput,
@@ -8,6 +9,7 @@ import { type PaginationQuery, pageSlice, paginate } from "@jobpilot/contracts/p
 import { inject, injectable } from "@needle-di/core";
 import type { z } from "zod/v4";
 import { findOwned } from "@/common/errors";
+import { normalizeJobUrl } from "@/common/utils/url";
 import { type Prisma, PrismaClient } from "@/generated/prisma/client";
 import { boardFilter } from "@/modules/job-board/board-host";
 import { BOARD_REF_SELECT } from "@/modules/job-board/job-board.service";
@@ -26,6 +28,22 @@ export interface AppliedListFilters {
 @injectable()
 export class ApplicationService {
   constructor(private readonly prisma: PrismaClient = inject(PrismaClient)) {}
+
+  async importHistory(userId: string, rows: ApplicationImport) {
+    const { count } = await this.prisma.application.createMany({
+      data: rows.map((row) => ({
+        userId,
+        source: "manual" as const,
+        title: row.title,
+        company: row.company,
+        status: row.status,
+        url: normalizeJobUrl(row.url),
+        appliedAt: new Date(row.appliedAt),
+      })),
+      skipDuplicates: true,
+    });
+    return { imported: count, skipped: rows.length - count };
+  }
 
   async list(userId: string, query: PaginationQuery & AppliedListFilters) {
     const where = this.where(userId, query);

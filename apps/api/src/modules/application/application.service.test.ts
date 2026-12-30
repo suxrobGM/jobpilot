@@ -54,3 +54,33 @@ describe("ApplicationService.addEvent", () => {
     );
   });
 });
+
+it("imports manual history for the signed-in user and counts normalized duplicates", async () => {
+  const row = {
+    title: "Engineer",
+    company: "Example",
+    url: "https://www.example.com/job?utm_source=csv",
+    appliedAt: "2026-01-02T12:00:00.000Z",
+    status: "interviewing" as const,
+  };
+  const duplicate = { ...row, url: "https://example.com/job" };
+  const expected = {
+    ...duplicate,
+    userId: "owner",
+    source: "manual",
+    appliedAt: new Date(row.appliedAt),
+  };
+  const db = {
+    application: {
+      createMany: async (args: unknown) => {
+        expect(args).toEqual({ data: [expected, expected], skipDuplicates: true });
+        return { count: 1 };
+      },
+    },
+  };
+  const service = new ApplicationService(db as unknown as PrismaClient);
+  expect(await service.importHistory("owner", [row, duplicate])).toEqual({
+    imported: 1,
+    skipped: 1,
+  });
+});

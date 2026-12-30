@@ -1,4 +1,8 @@
-import { applicationFilterSchema, statusTransitionSchema } from "@jobpilot/contracts/application";
+import {
+  applicationFilterSchema,
+  applicationImportSchema,
+  statusTransitionSchema,
+} from "@jobpilot/contracts/application";
 import { idParam } from "@jobpilot/contracts/shared";
 import { Elysia } from "elysia";
 import { container } from "@/common/di/container";
@@ -10,6 +14,7 @@ import {
   applicationCheckSchema,
   applicationDetailSchema,
   applicationEventSchema,
+  applicationImportResultSchema,
   applicationListQuerySchema,
   applicationListSchema,
   applicationQuerySchema,
@@ -25,6 +30,16 @@ export const applicationController = new Elysia({
   detail: { tags: ["Applied"] },
 })
   .use(authGuard)
+  .post("/import", ({ user, body }) => svc.importHistory(user.id, body), {
+    body: applicationImportSchema,
+    response: applicationImportResultSchema,
+    beforeHandle: rateLimit(RATE_LIMITS.applicationNote),
+    detail: {
+      summary: "Import application history",
+      description:
+        "Records prior applications without submitting jobs or overwriting existing history.",
+    },
+  })
   .get("/", ({ user, query }) => svc.list(user.id, query), {
     query: applicationListQuerySchema,
     response: applicationListSchema,
