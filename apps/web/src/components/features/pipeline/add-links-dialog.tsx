@@ -5,6 +5,7 @@ import { MAX_LINKS } from "@jobpilot/contracts/feed";
 import { Button, TextField } from "@mui/material";
 import { FormDialogShell } from "@/components/ui/form";
 import { plural } from "@/utils/format";
+import { UsPostings } from "./us-postings";
 import { parseLinks, useAddLinks } from "./use-add-links";
 
 interface AddLinksDialogProps {
@@ -57,6 +58,13 @@ export function AddLinksDialog(props: AddLinksDialogProps): ReactElement {
             : "The pilot opens each one, scores it against your resume, and applies to the ones that fit."
         }
       />
+      {open && (
+        <UsPostings
+          links={links}
+          full={links.length >= MAX_LINKS || add.isPending}
+          onPick={(url) => setText((value) => [value.trim(), url].filter(Boolean).join("\n"))}
+        />
+      )}
     </FormDialogShell>
   );
 }
